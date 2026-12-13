@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "IPCrazy Proxy"
+  },
+  "extDescription": {
+    "message": "Cambia proxies residenciales e ISP estáticos de IPCrazy o perfiles locales HTTP/HTTPS/SOCKS5 en un clic con auto-auth."
+  }
+}

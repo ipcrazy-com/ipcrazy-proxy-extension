@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "IPCrazy Proxy"
+  },
+  "extDescription": {
+    "message": "IPCrazy 레지덴셜·정적 ISP 및 로컬 HTTP/HTTPS/SOCKS5 프록시 원클릭 전환. 자동 인증 및 실시간 출구 IP 확인 지원."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "IPCrazy Proxy"
+  },
+  "extDescription": {
+    "message": "IPCrazy レジデンシャル・静的 ISP およびローカル HTTP/HTTPS/SOCKS5 プロキシをワンクリック切替。自動認証・出口 IP 確認対応。"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "IPCrazy Proxy"
+  },
+  "extDescription": {
+    "message": "一键切换 IPCrazy 动态住宅与静态 ISP 代理及本地 HTTP/HTTPS/SOCKS5 代理，支持无弹窗自动鉴权、智能粘贴与出口 IP 检测。"
+  }
+}

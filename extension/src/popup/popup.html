@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPCrazy Proxy</title>
+  <link rel="stylesheet" href="../lib/tokens.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <header class="popup-header">
+      <div class="brand-group">
+        <img class="brand-mark" src="../../icons/icon32.png" alt="IPCrazy" width="24" height="24" />
+        <span class="brand-title" data-i18n="brand">IPCrazy Proxy</span>
+      </div>
+      <div class="header-actions">
+        <button id="accountPill" class="account-pill" type="button" title="IPCrazy Account">
+          <span class="account-text" data-i18n="signIn">Sign in</span>
+        </button>
+        <select id="langSelect" class="lang-select" aria-label="Language"></select>
+        <button id="openWorkspaceBtn" class="btn btn-icon" type="button" title="Workspace" aria-label="Workspace">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="statusCard" class="status-card is-idle">
+      <div class="status-row">
+        <div class="status-main">
+          <span id="statusDot" class="dot dot-muted"></span>
+          <div class="status-copy">
+            <div id="statusName" class="status-name" data-i18n="disconnected">Direct connection</div>
+            <div id="statusSub" class="status-sub">No proxy active</div>
+          </div>
+        </div>
+        <div class="status-btns">
+          <button id="checkIpBtn" class="btn btn-sm" type="button" data-i18n="checkIp">Check IP</button>
+          <button id="disconnectBtn" class="btn btn-sm btn-danger-soft hidden" type="button" data-i18n="disconnect">Disconnect</button>
+        </div>
+      </div>
+      <div id="exitIpBar" class="exit-ip-bar hidden"></div>
+    </section>
+
+    <div id="alertBanner" class="alert-banner hidden"></div>
+
+    <div class="tabs-bar">
+      <div class="tabs-list" role="tablist">
+        <button class="tab-btn is-active" data-tab="recent" role="tab" type="button">
+          <span data-i18n="tabRecent">Recent</span>
+          <span id="countRecent" class="tab-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="platform" role="tab" type="button">
+          <span data-i18n="tabPlatform">IPCrazy</span>
+          <span id="countPlatform" class="tab-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="local" role="tab" type="button">
+          <span data-i18n="tabLocal">Local</span>
+          <span id="countLocal" class="tab-count">0</span>
+        </button>
+      </div>
+      <button id="syncBtn" class="btn btn-icon btn-sm" type="button" title="Refresh">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+
+    <div class="search-wrap">
+      <input id="searchInput" class="input search-input" type="search" placeholder="Search proxies, countries, hosts…" />
+    </div>
+
+    <main id="listContainer" class="list-container"></main>
+
+    <footer class="popup-footer">
+      <button id="quickAddBtn" class="btn btn-primary btn-sm" type="button">
+        <span>+</span>
+        <span data-i18n="addProxy">Add Proxy</span>
+      </button>
+      <div class="footer-links">
+        <a id="toolsLink" class="footer-link" href="https://ipcrazy.com/tools" target="_blank" rel="noreferrer" data-i18n="toolsLink">IP Tools</a>
+        <span class="footer-sep">·</span>
+        <button id="footerWorkspaceBtn" class="footer-link-btn" type="button" data-i18n="workspace">Workspace</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

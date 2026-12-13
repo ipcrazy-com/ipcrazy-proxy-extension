@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "IPCrazy Proxy"
+  },
+  "extDescription": {
+    "message": "One-click switcher for IPCrazy residential & static ISP proxies plus local HTTP/HTTPS/SOCKS5 profiles, auto-auth & IP check."
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "ipcrazy-proxy-extension",
+  "version": "1.0.0",
+  "description": "Official Chrome Extension (Manifest V3) for IPCrazy residential & static ISP proxies plus custom local HTTP/HTTPS/SOCKS5 profiles.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build-zip.mjs"
+  },
+  "keywords": [
+    "chrome-extension",
+    "proxy-switcher",
+    "residential-proxy",
+    "static-isp-proxy",
+    "manifest-v3",
+    "ipcrazy"
+  ],
+  "author": "IPCrazy <hi@ipcrazy.com>",
+  "license": "MIT",
+  "homepage": "https://ipcrazy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ipcrazy-com/ipcrazy-proxy-extension.git"
+  }
+}

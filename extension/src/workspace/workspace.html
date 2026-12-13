@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPCrazy Proxy — Workspace</title>
+  <link rel="stylesheet" href="../lib/tokens.css" />
+  <link rel="stylesheet" href="workspace.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="../../icons/icon48.png" alt="IPCrazy" width="28" height="28" class="brand-logo" />
+        <div>
+          <div class="brand-name" data-i18n="brand">IPCrazy Proxy</div>
+          <div id="sidebarEmail" class="brand-sub">Local Mode</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item is-active" data-section="platform" type="button">
+          <span data-i18n="tabPlatform">IPCrazy</span>
+          <span id="navPlatformCount" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-section="local" type="button">
+          <span data-i18n="tabLocal">Local</span>
+          <span id="navLocalCount" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-section="add" type="button">
+          <span data-i18n="addProxy">Add Proxy</span>
+        </button>
+        <button class="nav-item" data-section="bulk" type="button">
+          <span data-i18n="bulkImport">Bulk Import</span>
+        </button>
+        <button class="nav-item" data-section="settings" type="button">
+          <span data-i18n="settings">Bypass & Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-link" href="https://ipcrazy.com/dashboard" target="_blank" rel="noreferrer" data-i18n="openDashboard">Open IPCrazy Dashboard</a>
+        <a class="sidebar-link" href="https://ipcrazy.com/tools" target="_blank" rel="noreferrer" data-i18n="toolsLink">IP Tools</a>
+        <a class="sidebar-link" href="https://docs.ipcrazy.com" target="_blank" rel="noreferrer">docs.ipcrazy.com</a>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-status" id="topStatusBar">
+          <span id="topDot" class="dot dot-muted"></span>
+          <span id="topStatusText" data-i18n="disconnected">Direct connection</span>
+          <span id="topExitBadge" class="pill pill-muted hidden"></span>
+        </div>
+        <div class="topbar-actions">
+          <button id="topCheckIpBtn" class="btn btn-sm" type="button" data-i18n="checkIp">Check IP</button>
+          <button id="topDisconnectBtn" class="btn btn-sm btn-danger-soft hidden" type="button" data-i18n="disconnect">Disconnect</button>
+          <select id="wsLangSelect" class="select lang-select-ws" aria-label="Language"></select>
+        </div>
+      </header>
+
+      <div id="wsAlert" class="ws-alert hidden"></div>
+
+      <!-- SECTION 1: IPCRAZY PLATFORM PROXIES -->
+      <section id="sec-platform" class="section-view">
+        <div class="section-head">
+          <div>
+            <h1 data-i18n="tabPlatform">IPCrazy</h1>
+            <p class="section-desc" id="platformSubtitle"></p>
+          </div>
+          <div class="head-controls">
+            <div class="segmented" id="platformTabs">
+              <button class="seg-btn is-active" data-ptab="dynamic" type="button" data-i18n="dynamicTraffic">Dynamic Residential</button>
+              <button class="seg-btn" data-ptab="static" type="button" data-i18n="staticProxies">Static ISP</button>
+            </div>
+            <button id="wsSyncBtn" class="btn" type="button" data-i18n="refreshSync">Refresh</button>
+          </div>
+        </div>
+
+        <div id="platformSignedOut" class="card empty-card hidden">
+          <h2 data-i18n="signInCardTitle">Sync your IPCrazy account</h2>
+          <p data-i18n="signInCardDesc"></p>
+          <div class="row-actions">
+            <a class="btn btn-primary" href="https://ipcrazy.com/dashboard" target="_blank" rel="noreferrer" data-i18n="openDashboard">Open IPCrazy Dashboard</a>
+            <button id="retrySyncBtn" class="btn" type="button" data-i18n="refreshSync">Refresh</button>
+          </div>
+        </div>
+
+        <div id="platformSignedIn" class="hidden">
+          <!-- Dynamic sub-view -->
+          <div id="ptab-dynamic">
+            <div class="card rule-builder-card">
+              <div class="card-head">
+                <h2 data-i18n="newRule">New Exit Rule</h2>
+                <span class="pill pill-brand" id="dynamicRemainingPill">0.00 GB</span>
+              </div>
+              <form id="dynamicRuleForm" class="grid-form">
+                <div class="field">
+                  <label data-i18n="subaccount">Sub-Account</label>
+                  <select id="ruleSubaccount" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="remark">Remark / Label</label>
+                  <input id="ruleName" class="input" type="text" placeholder="US · Sticky 15m" />
+                </div>
+                <div class="field">
+                  <label data-i18n="country">Country</label>
+                  <select id="ruleCountry" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="province">State / Province</label>
+                  <select id="ruleProvince" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="city">City</label>
+                  <select id="ruleCity" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="sessionMode">Session Mode</label>
+                  <select id="ruleRotation" class="select">
+                    <option value="ROTATING" data-i18n="rotating">Rotating (per request)</option>
+                    <option value="STICKY" data-i18n="sticky">Sticky Session</option>
+                  </select>
+                </div>
+                <div class="field" id="ruleDurationField">
+                  <label data-i18n="durationMin">Duration (min)</label>
+                  <select id="ruleDuration" class="select">
+                    <option value="1">1</option>
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="15">15</option>
+                    <option value="30">30</option>
+                    <option value="60">60</option>
+                    <option value="120">120</option>
+                  </select>
+                </div>
+                <div class="field field-actions">
+                  <button id="saveRuleBtn" class="btn" type="submit" data-i18n="saveRule">Save Rule</button>
+                  <button id="connectRuleNowBtn" class="btn btn-primary" type="button" data-i18n="connectNow">Connect Now</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="savedRules">Saved Exit Rules</h2>
+              </div>
+              <div id="savedRulesTable"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="subaccount">Sub-Account</h2>
+              </div>
+              <div id="subaccountsTable"></div>
+            </div>
+          </div>
+
+          <!-- Static sub-view -->
+          <div id="ptab-static" class="hidden">
+            <div class="card">
+              <div id="staticTable"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: LOCAL PROXIES -->
+      <section id="sec-local" class="section-view hidden">
+        <div class="section-head">
+          <div>
+            <h1 data-i18n="tabLocal">Local</h1>
+            <p class="section-desc" data-i18n="storagePrivacy"></p>
+          </div>
+          <div class="head-controls">
+            <button id="goAddBtn" class="btn btn-primary" type="button">+ <span data-i18n="addProxy">Add Proxy</span></button>
+            <button id="goBulkBtn" class="btn" type="button" data-i18n="bulkImport">Bulk Import</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="localTable"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: ADD / EDIT PROXY (SMART PASTE) -->
+      <section id="sec-add" class="section-view hidden">
+        <div class="section-head">
+          <div>
+            <h1 id="addFormHeading" data-i18n="addProxy">Add Proxy</h1>
+            <p class="section-desc" data-i18n="storagePrivacy"></p>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <div class="smart-parse-box">
+            <label for="smartParseInput" class="field-label" data-i18n="smartParseLabel">Smart Parse</label>
+            <div class="smart-row">
+              <textarea id="smartParseInput" class="textarea mono" rows="2" placeholder="https://user:pass@static.ipcrazy.com:6616#US-ISP"></textarea>
+              <button id="smartParseBtn" class="btn btn-primary" type="button">✦ <span data-i18n="parseBtn">Parse</span></button>
+            </div>
+            <div id="smartParseStatus" class="parse-status"></div>
+          </div>
+
+          <form id="proxyForm" class="proxy-form">
+            <input type="hidden" id="editProxyId" value="" />
+            <div class="field">
+              <label for="fRemark" data-i18n="remark">Remark / Label</label>
+              <input id="fRemark" class="input" type="text" placeholder="US-Shop" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label for="fProtocol" data-i18n="protocol">Protocol</label>
+                <select id="fProtocol" class="select">
+                  <option value="http">HTTP</option>
+                  <option value="https">HTTPS</option>
+                  <option value="socks5">SOCKS5</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fPort" data-i18n="port">Port</label>
+                <input id="fPort" class="input mono" type="number" min="1" max="65535" required placeholder="6616" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="fHost" data-i18n="host">Host / IP</label>
+              <input id="fHost" class="input mono" type="text" required placeholder="static.ipcrazy.com" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label for="fUsername" data-i18n="username">Username (optional)</label>
+                <input id="fUsername" class="input mono" type="text" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="fPassword" data-i18n="password">Password (optional)</label>
+                <input id="fPassword" class="input mono" type="password" autocomplete="new-password" />
+              </div>
+            </div>
+
+            <div id="socks5Tip" class="tip-box hidden" data-i18n="socks5AuthTip"></div>
+
+            <div class="form-footer">
+              <button id="cancelProxyBtn" class="btn" type="button" data-i18n="cancel">Cancel</button>
+              <button class="btn btn-primary" type="submit">✓ <span data-i18n="saveProxy">Save Proxy</span></button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 4: BULK IMPORT -->
+      <section id="sec-bulk" class="section-view hidden">
+        <div class="section-head">
+          <div>
+            <h1 data-i18n="bulkImport">Bulk Import</h1>
+            <p class="section-desc" data-i18n="storagePrivacy"></p>
+          </div>
+          <label class="btn">
+            <span data-i18n="uploadFile">Upload TXT / CSV</span>
+            <input id="bulkFileInput" type="file" accept=".txt,.csv,text/plain,text/csv" class="hidden" />
+          </label>
+        </div>
+
+        <div class="card">
+          <textarea id="bulkTextInput" class="textarea mono" rows="7" placeholder="static.ipcrazy.com:6616:user1:pass1&#10;http://user2:pass2@gate.ipcrazy.com:2000#US-Dynamic"></textarea>
+          <div class="bulk-stats" id="bulkStats"></div>
+          <div id="bulkPreviewWrap" class="bulk-preview"></div>
+          <div class="form-footer">
+            <button id="bulkImportBtn" class="btn btn-primary" type="button" disabled data-i18n="importSelected">Import Proxies</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: BYPASS & SETTINGS -->
+      <section id="sec-settings" class="section-view hidden">
+        <div class="section-head">
+          <div>
+            <h1 data-i18n="settings">Bypass & Settings</h1>
+            <p class="section-desc" data-i18n="storagePrivacy"></p>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <div class="field">
+            <label for="bypassTextarea" data-i18n="bypassTitle">Bypass List</label>
+            <p class="field-hint" data-i18n="bypassDesc"></p>
+            <textarea id="bypassTextarea" class="textarea mono" rows="6"></textarea>
+          </div>
+          <div class="form-footer">
+            <span id="settingsSavedNote" class="ok-note hidden" data-i18n="saved">Saved</span>
+            <button id="saveSettingsBtn" class="btn btn-primary" type="button" data-i18n="saveSettings">Save Settings</button>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <div class="row-actions">
+            <button id="exportLocalBtn" class="btn" type="button" data-i18n="exportJson">Export Local Proxies (TXT)</button>
+            <button id="clearLocalBtn" class="btn btn-danger-soft" type="button" data-i18n="clearLocal">Clear All Local Proxies</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="workspace.js"></script>
+</body>
+</html>

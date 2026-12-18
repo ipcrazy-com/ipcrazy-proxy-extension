@@ -1,0 +1,80 @@
+name: Release & Sync Chrome Web Store
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      skip_cws_publish:
+        description: 'Upload to Chrome Web Store as draft only (do not submit for review)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run unit & manifest tests
+        run: npm test
+
+      - name: Syntax check all extension JS modules
+        run: |
+          for f in $(find extension/src -name '*.js'); do
+            node --check "$f"
+          done
+
+      - name: Verify manifest version matches tag
+        id: meta
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('extension/manifest.json','utf8')).version")
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "${TAG}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match extension/manifest.json version (${TAG})" >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip=dist/ipcrazy-proxy-v${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build deterministic ZIP & SHA256SUMS
+        run: |
+          npm run build
+          (cd dist && sha256sum "ipcrazy-proxy-v${{ steps.meta.outputs.version }}.zip" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: IPCrazy Proxy ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.meta.outputs.zip }}
+            dist/SHA256SUMS.txt
+
+      - name: Sync package to Chrome Web Store
+        env:
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID || 'gconplafmabijincjjiocmlkbgilenoh' }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_ZIP_PATH: ${{ steps.meta.outputs.zip }}
+          CWS_SKIP_PUBLISH: ${{ github.event.inputs.skip_cws_publish || 'false' }}
+        run: |
+          if [[ -z "${CWS_CLIENT_ID}" || -z "${CWS_CLIENT_SECRET}" || -z "${CWS_REFRESH_TOKEN}" ]]; then
+            echo "Chrome Web Store OAuth secrets not configured yet — skipped automatic CWS upload." >> "$GITHUB_STEP_SUMMARY"
+            echo "Add CWS_CLIENT_ID, CWS_CLIENT_SECRET, and CWS_REFRESH_TOKEN in repository Secrets to enable automatic GitHub -> Chrome Web Store sync." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/publish-cws.mjs

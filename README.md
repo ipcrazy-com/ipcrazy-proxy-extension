@@ -2,6 +2,22 @@
 
 Manage and switch between your **[IPCrazy](https://ipcrazy.com)** Dynamic Residential & Static ISP proxies and custom browser-local HTTP/HTTPS/SOCKS5 profiles in one click — directly from the Chrome toolbar.
 
+> **Chrome Web Store Status**: `v1.0.0` (Item ID `gconplafmabijincjjiocmlkbgilenoh`) is currently **Pending review** on the Chrome Web Store.
+> While review is in progress, you can download the exact submitted package directly and install it in 30 seconds on Chrome, Edge, Brave, or Chromium-based browsers:
+>
+> - **Direct Download (Fast Mirror)**: [ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip](https://ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip)
+> - **GitHub Release**: [Releases → v1.0.0](https://github.com/ipcrazy-com/ipcrazy-proxy-extension/releases/latest) (`SHA-256: a5c9db3b224307b3ae19f4bf7030bb8141e2a22bebf49dc07ad2d762799b2fd2`)
+> - **Install Guide Page**: [ipcrazy.com/chrome-extension](https://ipcrazy.com/chrome-extension) / [中文安装指南](https://ipcrazy.com/zh/chrome-extension)
+
+### Quick Install from ZIP (30 Seconds)
+
+1. Download `ipcrazy-proxy-v1.0.0.zip` and **unzip** it to a permanent folder on your computer.
+2. Open `chrome://extensions/` in Chrome (or `edge://extensions/` in Edge).
+3. Turn on **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the unzipped folder (the folder containing `manifest.json`).
+
+*(中文步骤：下载并解压 ZIP 到固定目录 → 浏览器打开 `chrome://extensions/` → 右上角开启「开发者模式」→ 左上角点「加载已解压的扩展程序」选中含 `manifest.json` 的文件夹即可使用。)*
+
 ![IPCrazy Proxy — One-Click Switching](store-assets/slide-1-one-click.png)
 
 ## Features
@@ -41,6 +57,14 @@ npm run build
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and select the `extension/` directory.
 3. Click the **IPCrazy Proxy** icon in the toolbar to switch proxies or open the Workspace.
+
+## Automated Release Sync (GitHub → Chrome Web Store)
+
+Pushing a semver tag matching `extension/manifest.json` (e.g. `git tag v1.0.1 && git push origin v1.0.1`) runs [`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+1. Runs all unit/manifest tests and JS syntax checks.
+2. Builds the deterministic ZIP and `SHA256SUMS.txt` and publishes them to **GitHub Releases**.
+3. Uploads the exact same ZIP to Chrome Web Store (`gconplafmabijincjjiocmlkbgilenoh`) and submits it for review via [`scripts/publish-cws.mjs`](scripts/publish-cws.mjs) when repository secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN` are configured.
 
 ## Chrome Web Store Submission Assets
 

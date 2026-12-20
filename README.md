@@ -2,21 +2,19 @@
 
 Manage and switch between your **[IPCrazy](https://ipcrazy.com)** Dynamic Residential & Static ISP proxies and custom browser-local HTTP/HTTPS/SOCKS5 profiles in one click — directly from the Chrome toolbar.
 
-> **Chrome Web Store Status**: `v1.0.0` (Item ID `gconplafmabijincjjiocmlkbgilenoh`) is currently **Pending review** on the Chrome Web Store.
-> While review is in progress, you can download the exact submitted package directly and install it in 30 seconds on Chrome, Edge, Brave, or Chromium-based browsers:
+> **Chrome Web Store**: `v1.0.0` is **LIVE** on the Chrome Web Store!
 >
-> - **Direct Download (Fast Mirror)**: [ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip](https://ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip)
+> - **Chrome Web Store (Recommended — 1-Click Install & Auto-Updates)**: [Add IPCrazy Proxy to Chrome](https://chromewebstore.google.com/detail/ipcrazy-proxy/gconplafmabijincjjiocmlkbgilenoh)
+> - **Offline ZIP (Fast Mirror)**: [ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip](https://ipcrazy.com/downloads/ipcrazy-proxy-v1.0.0.zip)
 > - **GitHub Release**: [Releases → v1.0.0](https://github.com/ipcrazy-com/ipcrazy-proxy-extension/releases/latest) (`SHA-256: a5c9db3b224307b3ae19f4bf7030bb8141e2a22bebf49dc07ad2d762799b2fd2`)
-> - **Install Guide Page**: [ipcrazy.com/chrome-extension](https://ipcrazy.com/chrome-extension) / [中文安装指南](https://ipcrazy.com/zh/chrome-extension)
+> - **Product Page**: [ipcrazy.com/chrome-extension](https://ipcrazy.com/chrome-extension) / [中文介绍页](https://ipcrazy.com/zh/chrome-extension)
 
-### Quick Install from ZIP (30 Seconds)
+### Quick Install
 
-1. Download `ipcrazy-proxy-v1.0.0.zip` and **unzip** it to a permanent folder on your computer.
-2. Open `chrome://extensions/` in Chrome (or `edge://extensions/` in Edge).
-3. Turn on **Developer mode** in the top-right corner.
-4. Click **Load unpacked** and select the unzipped folder (the folder containing `manifest.json`).
+1. Open the **[IPCrazy Proxy Chrome Web Store page](https://chromewebstore.google.com/detail/ipcrazy-proxy/gconplafmabijincjjiocmlkbgilenoh)** and click **Add to Chrome**.
+2. Pin **IPCrazy Proxy** to your toolbar for one-click switching.
 
-*(中文步骤：下载并解压 ZIP 到固定目录 → 浏览器打开 `chrome://extensions/` → 右上角开启「开发者模式」→ 左上角点「加载已解压的扩展程序」选中含 `manifest.json` 的文件夹即可使用。)*
+*(Need offline / air-gapped installation? Download `ipcrazy-proxy-v1.0.0.zip`, unzip it, open `chrome://extensions/`, enable **Developer mode**, and click **Load unpacked**.)*
 
 ![IPCrazy Proxy — One-Click Switching](store-assets/slide-1-one-click.png)
 

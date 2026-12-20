@@ -1,5 +1,7 @@
 # IPCrazy Proxy — Official Chrome Extension (Manifest V3)
 
+**Language:** [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md)
+
 Manage and switch between your **[IPCrazy](https://ipcrazy.com)** Dynamic Residential & Static ISP proxies and custom browser-local HTTP/HTTPS/SOCKS5 profiles in one click — directly from the Chrome toolbar.
 
 > **Chrome Web Store**: `v1.0.0` is **LIVE** on the Chrome Web Store!
@@ -68,10 +70,11 @@ Pushing a semver tag matching `extension/manifest.json` (e.g. `git tag v1.0.1 &&
 
 All store listing copy, permission justifications, and 1280×800 / 440×280 promotional graphics are ready in [`store-assets/`](store-assets/) and documented in [`store-assets/STORE_LISTING.md`](store-assets/STORE_LISTING.md).
 
-## Related Official IPCrazy Repositories
+## Related Official IPCrazy Links
 
 - Website: [https://ipcrazy.com](https://ipcrazy.com)
 - Documentation: [https://docs.ipcrazy.com](https://docs.ipcrazy.com)
+- X (Twitter): [https://x.com/IPCrazy_com](https://x.com/IPCrazy_com)
 - Free IP Diagnostics Tools: [https://ipcrazy.com/tools](https://ipcrazy.com/tools)
 - Proxy Diagnostics CLI: [https://github.com/ipcrazy-com/proxy-doctor](https://github.com/ipcrazy-com/proxy-doctor)
 - Code Examples (Python / Node.js / Playwright / cURL): [https://github.com/ipcrazy-com/ipcrazy-proxy-examples](https://github.com/ipcrazy-com/ipcrazy-proxy-examples)

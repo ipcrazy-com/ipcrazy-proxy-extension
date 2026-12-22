@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "IPCrazy Proxy"
+    "message": "IPCrazy Proxy — Gestionnaire Proxy HTTP/SOCKS5"
   },
   "extDescription": {
-    "message": "Basculez en un clic entre proxies résidentiels et ISP statiques IPCrazy ou profils locaux HTTP/HTTPS/SOCKS5 avec auth auto."
+    "message": "Gestionnaire proxy Manifest V3 open source (HTTP, HTTPS, SOCKS5) : auth 407 auto, collage intelligent, test IP et sync IPCrazy."
   }
 }

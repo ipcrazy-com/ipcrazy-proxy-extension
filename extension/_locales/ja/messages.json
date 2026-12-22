@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "IPCrazy Proxy"
+    "message": "IPCrazy Proxy — HTTP/SOCKS5 プロキシ切替ツール"
   },
   "extDescription": {
-    "message": "IPCrazy レジデンシャル・静的 ISP およびローカル HTTP/HTTPS/SOCKS5 プロキシをワンクリック切替。自動認証・出口 IP 確認対応。"
+    "message": "オープンソースの Manifest V3 プロキシ切替拡張。HTTP/HTTPS/SOCKS5 対応、407 自動認証、一括インポート、出口 IP 確認に対応。"
   }
 }

@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "IPCrazy Proxy"
+    "message": "IPCrazy Proxy — Alternador de Proxy HTTP/SOCKS5"
   },
   "extDescription": {
-    "message": "Alterne em um clique entre proxies residenciais e ISP estáticos IPCrazy ou perfis locais HTTP/HTTPS/SOCKS5 com auto-auth."
+    "message": "Alternador de proxy Manifest V3 open-source para HTTP, HTTPS e SOCKS5. Auth 407 automática, colagem inteligente e teste de IP."
   }
 }

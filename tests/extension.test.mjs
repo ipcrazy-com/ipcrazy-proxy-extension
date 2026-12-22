@@ -172,6 +172,7 @@ test('manifest.json and all 8 Chrome _locales are valid and icons exist', () => 
   for (const loc of localeDirs) {
     const msgs = JSON.parse(fs.readFileSync(path.join(extDir, '_locales', loc, 'messages.json'), 'utf8'));
     assert.ok(msgs.extName?.message);
+    assert.ok(msgs.extName.message.length <= 75, `${loc} extName exceeds 75 chars`);
     assert.ok(msgs.extDescription?.message);
     assert.ok(msgs.extDescription.message.length <= 132, `${loc} extDescription exceeds 132 chars`);
   }

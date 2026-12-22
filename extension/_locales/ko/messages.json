@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "IPCrazy Proxy"
+    "message": "IPCrazy Proxy — HTTP/SOCKS5 프록시 전환기"
   },
   "extDescription": {
-    "message": "IPCrazy 레지덴셜·정적 ISP 및 로컬 HTTP/HTTPS/SOCKS5 프록시 원클릭 전환. 자동 인증 및 실시간 출구 IP 확인 지원."
+    "message": "오픈소스 Manifest V3 프록시 전환 확장 프로그램. HTTP/HTTPS/SOCKS5 지원, 407 자동 인증, 스마트 붙여넣기 및 실시간 출구 IP 확인."
   }
 }

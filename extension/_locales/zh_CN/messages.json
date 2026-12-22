@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "IPCrazy Proxy"
+    "message": "IPCrazy Proxy — HTTP/SOCKS5 代理切换工具"
   },
   "extDescription": {
-    "message": "一键切换 IPCrazy 动态住宅与静态 ISP 代理及本地 HTTP/HTTPS/SOCKS5 代理，支持无弹窗自动鉴权、智能粘贴与出口 IP 检测。"
+    "message": "开源 Manifest V3 代理切换插件：支持 HTTP/HTTPS/SOCKS5、免账号本地使用、无弹窗 407 自动鉴权、智能粘贴与实时出口 IP 检测。"
   }
 }

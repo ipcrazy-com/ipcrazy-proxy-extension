@@ -1,7 +1,10 @@
+// Prerequisite for standalone headless rendering: `playwright` (or set PLAYWRIGHT_MODULE / PLAYWRIGHT_CHANNEL).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = 'd:/ipcrazy-proxy-extension';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'store-assets');
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -495,32 +498,271 @@ p { margin-top: 8px; font-size: 14px; color: #475569; font-weight: 500; }
   </div>
 </body></html>`;
 
+const promoMarqueeHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1400px;
+  height: 560px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(circle at 12% 20%, #dbeafe 0%, #eff6ff 42%, #ffffff 100%);
+  color: #0f172a;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  padding: 0 72px;
+  gap: 48px;
+  position: relative;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+body::after {
+  content: "";
+  position: absolute;
+  width: 620px;
+  height: 620px;
+  right: -120px;
+  bottom: -220px;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.10) 0%, rgba(37, 99, 235, 0) 70%);
+  pointer-events: none;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+.pill img { width: 22px; height: 22px; border-radius: 6px; }
+h1 { font-size: 52px; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; }
+h1 span { color: #2563eb; }
+.lead { margin-top: 16px; font-size: 19px; line-height: 1.5; color: #475569; max-width: 660px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.chip {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.10), 0 4px 16px rgba(37, 99, 235, 0.06);
+  position: relative;
+  z-index: 1;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; }
+.brand img { width: 26px; height: 26px; border-radius: 7px; }
+.badge {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.status {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+.st-top { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #059669;
+  margin-right: 8px;
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.18);
+}
+.st-sub {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(5, 150, 105, 0.25);
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #065f46;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.rows { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+.row.on { background: #eff6ff; border-color: #bfdbfe; }
+.r-t { font-weight: 700; color: #0f172a; }
+.r-s { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.btn {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
+.btn.ok { background: #ecfdf5; border-color: #a7f3d0; color: #059669; }
+</style></head><body>
+  <div>
+    <div class="pill"><img src="${iconDataUrl}" /> Manifest V3 · Open Source (MIT)</div>
+    <h1>IPCrazy Proxy <span>Switcher</span></h1>
+    <p class="lead">One-click HTTP, HTTPS &amp; SOCKS5 proxy manager for Chrome. Auto 407 authentication, smart paste, live exit IP verification — works with or without an account.</p>
+    <div class="chips">
+      <div class="chip">No Account Needed</div>
+      <div class="chip">Auto 407 Auth</div>
+      <div class="chip">Smart Paste &amp; CSV</div>
+      <div class="chip">Zero Tracking</div>
+      <div class="chip">8 Languages</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="head">
+      <div class="brand"><img src="${iconDataUrl}" /> IPCrazy Proxy</div>
+      <div class="badge">MV3 · Local Privacy</div>
+    </div>
+    <div class="status">
+      <div class="st-top">
+        <span><span class="dot"></span>US Residential · Sticky 15m</span>
+        <span style="color:#059669;font-size:12px;">407 Auto-Auth ✓</span>
+      </div>
+      <div class="st-sub">
+        <span>203.0.113.19 · Los Angeles, US</span>
+        <strong>42 ms</strong>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row on">
+        <div>
+          <div class="r-t">US Residential · Sticky 15m</div>
+          <div class="r-s">HTTP · gate.ipcrazy.com:2000</div>
+        </div>
+        <span class="btn ok">✓ Active</span>
+      </div>
+      <div class="row">
+        <div>
+          <div class="r-t">Tokyo QA Profile (Local)</div>
+          <div class="r-s">SOCKS5 · 198.51.100.24:1080</div>
+        </div>
+        <span class="btn">Connect</span>
+      </div>
+      <div class="row">
+        <div>
+          <div class="r-t">Frankfurt Static ISP</div>
+          <div class="r-s">HTTPS · static.ipcrazy.com:6616</div>
+        </div>
+        <span class="btn">Connect</span>
+      </div>
+    </div>
+  </div>
+</body></html>`;
+
 const jobs = [
   { name: 'slide-1-one-click.png', html: slide1Html, width: 1280, height: 800 },
   { name: 'slide-2-workspace.png', html: slide2Html, width: 1280, height: 800 },
   { name: 'slide-3-smart-paste.png', html: slide3Html, width: 1280, height: 800 },
   { name: 'promo-small-440x280.png', html: promoSmallHtml, width: 440, height: 280 },
+  { name: 'promo-marquee-1400x560.png', html: promoMarqueeHtml, width: 1400, height: 560 },
 ];
 
-const task = await taskSpace('Render IPCrazy Proxy Chrome Web Store Assets');
-try {
-  const p = task.page('p1');
-  for (const job of jobs) {
-    await p.cdp('Emulation.setDeviceMetricsOverride', {
-      width: job.width,
-      height: job.height,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    const tmpHtml = path.join(outDir, `_tmp_${job.name}.html`);
-    fs.writeFileSync(tmpHtml, job.html, 'utf8');
-    await p.goto(`file:///${tmpHtml.replace(/\\/g, '/')}`, { waitUntil: 'load' });
-    await p.waitForTimeout(300);
-    const outPath = path.join(outDir, job.name);
-    await p.screenshot({ path: outPath });
-    fs.unlinkSync(tmpHtml);
-    console.log('RENDERED', job.name, fs.statSync(outPath).size, 'bytes');
+const onlyToken = process.argv.find(
+  (a) => a === '--only' || a.startsWith('--only=')
+);
+let selectedJobs = jobs;
+if (onlyToken !== undefined) {
+  const onlyArg = onlyToken.startsWith('--only=')
+    ? onlyToken.slice(7).trim()
+    : '';
+  if (!onlyArg) {
+    throw new Error('Expected non-empty value for --only=<substring>');
   }
-} finally {
-  await task.finish({ keep: [] });
+  selectedJobs = jobs.filter((j) => j.name.includes(onlyArg));
+  if (selectedJobs.length === 0) {
+    throw new Error(`No matching asset for --only=${onlyArg}`);
+  }
+}
+
+if (typeof globalThis.taskSpace === 'function') {
+  const task = await globalThis.taskSpace('Render IPCrazy Proxy Chrome Web Store Assets');
+  try {
+    const p = task.page('p1');
+    for (const job of selectedJobs) {
+      await p.cdp('Emulation.setDeviceMetricsOverride', {
+        width: job.width,
+        height: job.height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      const tmpHtml = path.join(outDir, `_tmp_${job.name}.html`);
+      fs.writeFileSync(tmpHtml, job.html, 'utf8');
+      try {
+        await p.goto(pathToFileURL(tmpHtml).href, { waitUntil: 'load' });
+        await p.waitForTimeout(300);
+        const outPath = path.join(outDir, job.name);
+        await p.screenshot({ path: outPath });
+        console.log('RENDERED', job.name, fs.statSync(outPath).size, 'bytes');
+      } finally {
+        if (fs.existsSync(tmpHtml)) fs.unlinkSync(tmpHtml);
+      }
+    }
+  } finally {
+    await task.finish({ keep: [] });
+  }
+} else {
+  const rawPwPath = process.env.PLAYWRIGHT_MODULE || 'playwright';
+  const pwModulePath = path.isAbsolute(rawPwPath)
+    ? pathToFileURL(rawPwPath).href
+    : rawPwPath;
+  const pwMod = await import(pwModulePath);
+  const chromium = pwMod.chromium || pwMod.default?.chromium;
+  if (!chromium) throw new Error(`Could not resolve chromium from ${pwModulePath}`);
+  const launchOpts = { headless: true };
+  if (process.env.PLAYWRIGHT_CHANNEL) {
+    launchOpts.channel = process.env.PLAYWRIGHT_CHANNEL;
+  }
+  if (process.env.PLAYWRIGHT_EXECUTABLE_PATH) {
+    launchOpts.executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
+  }
+  const browser = await chromium.launch(launchOpts);
+  try {
+    for (const job of selectedJobs) {
+      const page = await browser.newPage({
+        viewport: { width: job.width, height: job.height },
+        deviceScaleFactor: 1,
+      });
+      await page.setContent(job.html, { waitUntil: 'load' });
+      const outPath = path.join(outDir, job.name);
+      await page.screenshot({ path: outPath });
+      await page.close();
+      console.log('RENDERED', job.name, fs.statSync(outPath).size, 'bytes');
+    }
+  } finally {
+    await browser.close();
+  }
 }

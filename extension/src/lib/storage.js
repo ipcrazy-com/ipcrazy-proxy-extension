@@ -6,11 +6,13 @@
  *   in `chrome.storage.session` (in-memory only, cleared when the browser closes).
  */
 
-import { DEFAULT_BYPASS_LIST } from './proxy-config.js';
+import { challengerMatchesProxy, DEFAULT_BYPASS_LIST } from './proxy-config.js';
 
 const LOCAL_DEFAULTS = {
   localProxies: [],
   dynamicRules: [],
+  mobileRules: [],
+  bandwidthRules: [],
   recent: [],
   activeProxy: null,
   lastExitCheck: null,
@@ -25,6 +27,8 @@ export async function getLocalState() {
   return {
     localProxies: Array.isArray(data.localProxies) ? data.localProxies : [],
     dynamicRules: Array.isArray(data.dynamicRules) ? data.dynamicRules : [],
+    mobileRules: Array.isArray(data.mobileRules) ? data.mobileRules : [],
+    bandwidthRules: Array.isArray(data.bandwidthRules) ? data.bandwidthRules : [],
     recent: Array.isArray(data.recent) ? data.recent : [],
     activeProxy: data.activeProxy || null,
     lastExitCheck: data.lastExitCheck || null,
@@ -41,62 +45,144 @@ export async function setLocalFields(patch) {
   await chrome.storage.local.set(patch);
 }
 
-export async function getSessionCredentials(key) {
-  try {
-    const store = chrome.storage.session || chrome.storage.local;
-    const res = await store.get('sessionCreds');
-    const map = res.sessionCreds || {};
-    return key ? map[key] || null : map;
-  } catch {
-    return key ? null : {};
+// Serial queue for sessionCreds read-modify-write operations so concurrent
+// callers never clobber sibling cache keys or commit superseded writes.
+let sessionCredsQueue = Promise.resolve();
+
+function requireSessionStorage(purpose) {
+  if (!chrome.storage?.session) {
+    throw new Error(`chrome.storage.session is unavailable (${purpose})`);
   }
+  return chrome.storage.session;
 }
 
-export async function setSessionCredentials(key, creds) {
-  try {
-    const store = chrome.storage.session || chrome.storage.local;
+export async function getSessionCredentials(key) {
+  const store = requireSessionStorage('session credentials');
+  const res = await store.get('sessionCreds');
+  const map = res.sessionCreds || {};
+  return key ? map[key] || null : map;
+}
+
+export function setSessionCredentials(key, creds, shouldCommit = null) {
+  const run = sessionCredsQueue.then(async () => {
+    if (typeof shouldCommit === 'function' && !shouldCommit()) {
+      return false;
+    }
+    const store = requireSessionStorage('session credentials');
     const res = await store.get('sessionCreds');
-    const map = res.sessionCreds || {};
+    // Re-check supersession right after async read, immediately before write
+    if (typeof shouldCommit === 'function' && !shouldCommit()) {
+      return false;
+    }
+    const map = { ...(res.sessionCreds || {}) };
     if (creds === null) {
       delete map[key];
     } else {
       map[key] = creds;
     }
     await store.set({ sessionCreds: map });
-  } catch {
-    // Ignore storage quota / restricted context errors
-  }
+    return true;
+  });
+  sessionCredsQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
 }
 
 export async function getActiveCredentials() {
-  try {
-    const store = chrome.storage.session || chrome.storage.local;
-    const res = await store.get('activeCreds');
-    if (res.activeCreds) return res.activeCreds;
-  } catch {
-    // Fallback below
+  const store = requireSessionStorage('active credentials');
+  const [{ activeProxy, localProxies }, res] = await Promise.all([
+    getLocalState(),
+    store.get('activeCreds'),
+  ]);
+  // Never serve stale session credentials when disconnected or on an anonymous proxy
+  if (!activeProxy || activeProxy.hasAuth === false) {
+    return null;
   }
-  const { activeProxy, localProxies } = await getLocalState();
-  if (activeProxy?.source === 'local') {
+  const sessionCreds = res.activeCreds;
+  if (
+    sessionCreds &&
+    (sessionCreds.username || sessionCreds.password) &&
+    challengerMatchesProxy(
+      { host: sessionCreds.effectiveHost || sessionCreds.host, port: sessionCreds.port },
+      activeProxy
+    )
+  ) {
+    return sessionCreds;
+  }
+  if (activeProxy.source === 'local') {
     const found = localProxies.find((p) => p.id === activeProxy.id);
     if (found && (found.username || found.password)) {
-      return { username: found.username || '', password: found.password || '' };
+      return {
+        host: found.host,
+        effectiveHost: activeProxy.effectiveHost || found.host,
+        port: Number(found.port),
+        protocol: found.protocol,
+        username: found.username || '',
+        password: found.password || '',
+      };
     }
   }
   return null;
 }
 
 export async function setActiveCredentials(creds) {
-  try {
-    const store = chrome.storage.session || chrome.storage.local;
-    if (creds) {
-      await store.set({ activeCreds: creds });
-    } else {
-      await store.remove('activeCreds');
-    }
-  } catch {
-    // Ignore
+  const store = requireSessionStorage('active credentials');
+  if (creds) {
+    await store.set({ activeCreds: creds });
+  } else {
+    await store.remove('activeCreds');
   }
+}
+
+/**
+ * In-memory session FQDN slot map (`host` vs `host.`) and managed proxy registry
+ * stored strictly in `chrome.storage.session` (cleared on browser restart).
+ * Reads/writes fail closed (throw) if `chrome.storage.session` is unavailable
+ * or errors so auth isolation and auth cancellation can never silently fail open.
+ */
+export async function getFqdnSlotState(slotKey) {
+  if (!slotKey) return null;
+  const store = requireSessionStorage('proxy auth slot isolation');
+  const res = await store.get('fqdnAuthSlots');
+  const map = res.fqdnAuthSlots || {};
+  return map[slotKey] || null;
+}
+
+export async function setFqdnSlotState(slotKey, slotState) {
+  if (!slotKey) return;
+  const store = requireSessionStorage('proxy auth slot isolation');
+  const res = await store.get('fqdnAuthSlots');
+  const map = { ...(res.fqdnAuthSlots || {}) };
+  if (slotState === null || slotState === undefined) {
+    delete map[slotKey];
+  } else {
+    map[slotKey] = slotState;
+  }
+  await store.set({ fqdnAuthSlots: map });
+}
+
+export async function recordManagedProxyEndpoint(host, port) {
+  if (!host || !port || !chrome.storage?.session) return;
+  try {
+    const key = `${String(host).trim().replace(/^\[|\]$/g, '').toLowerCase()}:${Number(port)}`;
+    const res = await chrome.storage.session.get('managedProxyEndpoints');
+    const set = new Set(Array.isArray(res.managedProxyEndpoints) ? res.managedProxyEndpoints : []);
+    set.add(key);
+    await chrome.storage.session.set({ managedProxyEndpoints: Array.from(set).slice(-32) });
+  } catch {
+    // Non-critical telemetry/cleanup registry write
+  }
+}
+
+export async function isManagedProxyEndpoint(host, port) {
+  if (!host || !port) return false;
+  const store = requireSessionStorage('managed proxy registry');
+  const key = `${String(host).trim().replace(/^\[|\]$/g, '').toLowerCase()}:${Number(port)}`;
+  const res = await store.get('managedProxyEndpoints');
+  const list = Array.isArray(res.managedProxyEndpoints) ? res.managedProxyEndpoints : [];
+  return list.includes(key);
 }
 
 export async function pushRecent(entry) {

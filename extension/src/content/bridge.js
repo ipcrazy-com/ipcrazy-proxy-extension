@@ -5,7 +5,7 @@
  */
 
 const ALLOWED_CREDENTIAL_ROUTE =
-  /^\/api\/v1\/(?:dynamic\/subaccounts\/[0-9a-f-]{36}|static\/resources\/[0-9a-f-]{36})\/credentials$/i;
+  /^\/api\/v1\/(?:(?:dynamic|mobile)\/subaccounts|bandwidth\/accounts|static\/resources)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/credentials$/i;
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;

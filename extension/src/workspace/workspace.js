@@ -6,7 +6,7 @@ import {
   parseBulkProxies,
   smartParseProxy,
 } from '../lib/parser.js';
-import { parseBypassInput } from '../lib/proxy-config.js';
+import { parseBypassInput, parseStrictPort } from '../lib/proxy-config.js';
 
 const IPCRAZY_URL = 'https://ipcrazy.com';
 
@@ -18,6 +18,8 @@ const ws = {
   local: {
     localProxies: [],
     dynamicRules: [],
+    mobileRules: [],
+    bandwidthRules: [],
     recent: [],
     activeProxy: null,
     lastExitCheck: null,
@@ -27,13 +29,46 @@ const ws = {
     signedIn: false,
     user: null,
     dynamic: null,
+    mobile: null,
+    bandwidth: { credentials_enabled: false, items: [] },
     staticResources: [],
   },
-  countries: [],
-  provinces: [],
-  cities: [],
+  regions: {
+    dynamic: { countries: [], provinces: [], cities: [], loadedLocale: '', countrySeq: 0, provinceSeq: 0, citySeq: 0 },
+    mobile: { countries: [], provinces: [], cities: [], loadedLocale: '', countrySeq: 0, provinceSeq: 0, citySeq: 0 },
+    bandwidth: { countries: [], provinces: [], cities: [], loadedLocale: '', countrySeq: 0, provinceSeq: 0, citySeq: 0 },
+  },
   bulkParsed: { items: [], duplicates: 0, invalid: [] },
 };
+
+const REGION_DOM = {
+  dynamic: { country: 'ruleCountry', province: 'ruleProvince', city: 'ruleCity' },
+  mobile: { country: 'mobileRuleCountry', province: 'mobileRuleProvince', city: 'mobileRuleCity' },
+  bandwidth: { country: 'bwRuleCountry', province: 'bwRuleProvince', city: 'bwRuleCity' },
+};
+
+function apiRegionLocale() {
+  return ws.locale === 'zh' ? 'zh' : 'en';
+}
+
+function formatStickyMode(rotationType, durationMinutes, maxMinutes = 120) {
+  if (rotationType !== 'STICKY') return ws.t('rotating');
+  const mins = Math.min(maxMinutes, Math.max(1, Math.round(Number(durationMinutes) || 10)));
+  return mins >= 60 && mins % 60 === 0 ? `Sticky ${mins / 60}h` : `Sticky ${mins}m`;
+}
+
+function isActiveBandwidthAccount(acc) {
+  if (!acc || acc.status !== 'active') return false;
+  if (!acc.expire_time) return true;
+  const exp = new Date(acc.expire_time).getTime();
+  return Number.isNaN(exp) || exp > Date.now();
+}
+
+function bandwidthRegionLabel(acc) {
+  return ws.locale === 'zh'
+    ? acc.gateway_region_name_zh || acc.gateway_region_name_en || acc.gateway_region_code
+    : acc.gateway_region_name_en || acc.gateway_region_name_zh || acc.gateway_region_code;
+}
 
 function sendBg(msg) {
   return new Promise((resolve) => {
@@ -62,6 +97,16 @@ function escapeHtml(s) {
 function ccBadgeHtml(cc) {
   if (!cc || cc.length !== 2) return '';
   return `<span class="cc-badge">${escapeHtml(cc.toUpperCase())}</span> `;
+}
+
+async function disconnectActiveProxy() {
+  const res = await sendBg({ type: 'DISCONNECT' });
+  if (!res?.ok) {
+    showAlert(res?.error || 'Disconnect failed');
+    return false;
+  }
+  showAlert('');
+  return true;
 }
 
 function showAlert(msg, actionLabel = '', actionCb = null) {
@@ -138,9 +183,16 @@ function renderTopStatus() {
     ? ws.account.user?.email || 'IPCrazy'
     : 'Local Mode';
 
+  const activeDynCount = (ws.account.dynamic?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled).length;
+  const activeMobCount = (ws.account.mobile?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled).length;
+  const activeBwCount = (ws.account.bandwidth?.items || []).filter(isActiveBandwidthAccount).length;
   const platformCount =
-    (ws.account.dynamic?.subaccounts?.length || 0) +
+    activeDynCount +
     (ws.local.dynamicRules?.length || 0) +
+    activeMobCount +
+    (ws.local.mobileRules?.length || 0) +
+    activeBwCount +
+    (ws.local.bandwidthRules?.length || 0) +
     (ws.account.staticResources?.length || 0);
   document.getElementById('navPlatformCount').textContent = String(platformCount);
   document.getElementById('navLocalCount').textContent = String(ws.local.localProxies.length);
@@ -165,7 +217,7 @@ function renderPlatformSection() {
   const remGb = Number(ws.account.dynamic?.remaining_gb || 0).toFixed(2);
   document.getElementById('dynamicRemainingPill').textContent = `${ws.t('remaining')}: ${remGb} GB`;
 
-  // Populate subaccounts dropdown
+  // Populate Dynamic Residential subaccounts dropdown
   const subs = (ws.account.dynamic?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled);
   const subSel = document.getElementById('ruleSubaccount');
   const prevSub = subSel.value;
@@ -174,14 +226,46 @@ function renderPlatformSection() {
     : `<option value="">—</option>`;
   if (prevSub && subs.some((s) => s.id === prevSub)) subSel.value = prevSub;
 
+  // Populate Mobile 4G/5G subaccounts dropdown
+  const mobRemGb = Number(ws.account.mobile?.remaining_gb || 0).toFixed(2);
+  document.getElementById('mobileRemainingPill').textContent = `${ws.t('remaining')}: ${mobRemGb} GB`;
+  const mobSubs = (ws.account.mobile?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled);
+  const mobSel = document.getElementById('mobileRuleSubaccount');
+  const prevMob = mobSel.value;
+  mobSel.innerHTML = mobSubs.length
+    ? mobSubs.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${Number(s.remaining_gb).toFixed(2)} GB)</option>`).join('')
+    : `<option value="">—</option>`;
+  if (prevMob && mobSubs.some((s) => s.id === prevMob)) mobSel.value = prevMob;
+
+  // Populate Unlimited Bandwidth accounts dropdown
+  const bwActive = (ws.account.bandwidth?.items || []).filter(isActiveBandwidthAccount);
+  const totalMbps = bwActive.reduce((sum, a) => sum + (Number(a.bandwidth_mbps) || 0), 0);
+  document.getElementById('bandwidthSummaryPill').textContent = `${ws.t('activePlans')}: ${bwActive.length}${totalMbps ? ` · ${totalMbps} Mbps` : ''}`;
+  const bwSel = document.getElementById('bwRuleAccount');
+  const prevBw = bwSel.value;
+  bwSel.innerHTML = bwActive.length
+    ? bwActive
+        .map((a) => {
+          const label = a.note
+            ? `${a.note} · ${a.bandwidth_mbps} Mbps (${bandwidthRegionLabel(a)})`
+            : `${bandwidthRegionLabel(a)} · ${a.bandwidth_mbps} Mbps`;
+          return `<option value="${escapeHtml(a.id)}">${escapeHtml(label)}</option>`;
+        })
+        .join('')
+    : `<option value="">—</option>`;
+  if (prevBw && bwActive.some((a) => a.id === prevBw)) bwSel.value = prevBw;
+
   renderSavedRulesTable();
   renderSubaccountsTable();
+  renderSavedMobileRulesTable();
+  renderMobileSubaccountsTable();
+  renderSavedBandwidthRulesTable();
+  renderBandwidthAccountsTable();
   renderStaticTable();
 }
 
-function renderSavedRulesTable() {
-  const wrap = document.getElementById('savedRulesTable');
-  const rules = ws.local.dynamicRules || [];
+function renderSavedRulesFor({ containerId, rules, idPrefix, storageKey, connectType, maxMinutes }) {
+  const wrap = document.getElementById(containerId);
   if (!rules.length) {
     wrap.innerHTML = `<p class="section-desc">${escapeHtml(ws.t('noRecentDesc'))}</p>`;
     return;
@@ -200,12 +284,11 @@ function renderSavedRulesTable() {
       <tbody>
         ${rules
           .map((r) => {
-            const isAct = activeId === `dyn:${r.id}`;
+            const isAct = activeId === `${idPrefix}:${r.id}`;
             const loc = [r.countryName || r.countryCode || ws.t('anyCountry'), r.provinceName, r.cityName]
               .filter(Boolean)
               .join(' / ');
-            const mode =
-              r.rotationType === 'STICKY' ? `Sticky ${r.durationMinutes || 10}m` : ws.t('rotating');
+            const mode = formatStickyMode(r.rotationType, r.durationMinutes, maxMinutes);
             return `
               <tr>
                 <td><strong>${escapeHtml(r.name)}</strong></td>
@@ -229,12 +312,12 @@ function renderSavedRulesTable() {
 
   wrap.querySelectorAll('[data-act="connect-rule"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const rule = ws.local.dynamicRules.find((r) => r.id === btn.dataset.id);
+      const rule = rules.find((r) => r.id === btn.dataset.id);
       if (!rule) return;
-      if (ws.local.activeProxy?.id === `dyn:${rule.id}`) {
-        await sendBg({ type: 'DISCONNECT' });
+      if (ws.local.activeProxy?.id === `${idPrefix}:${rule.id}`) {
+        if (!(await disconnectActiveProxy())) return;
       } else {
-        const res = await sendBg({ type: 'CONNECT_DYNAMIC_RULE', rule });
+        const res = await sendBg({ type: connectType, rule });
         handleConnectFeedback(res);
       }
       await loadState();
@@ -243,16 +326,48 @@ function renderSavedRulesTable() {
 
   wrap.querySelectorAll('[data-act="del-rule"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const next = ws.local.dynamicRules.filter((r) => r.id !== btn.dataset.id);
-      await chrome.storage.local.set({ dynamicRules: next });
+      const next = rules.filter((r) => r.id !== btn.dataset.id);
+      await chrome.storage.local.set({ [storageKey]: next });
       await loadState();
     });
   });
 }
 
-function renderSubaccountsTable() {
-  const wrap = document.getElementById('subaccountsTable');
-  const subs = ws.account.dynamic?.subaccounts || [];
+function renderSavedRulesTable() {
+  renderSavedRulesFor({
+    containerId: 'savedRulesTable',
+    rules: ws.local.dynamicRules || [],
+    idPrefix: 'dyn',
+    storageKey: 'dynamicRules',
+    connectType: 'CONNECT_DYNAMIC_RULE',
+    maxMinutes: 120,
+  });
+}
+
+function renderSavedMobileRulesTable() {
+  renderSavedRulesFor({
+    containerId: 'savedMobileRulesTable',
+    rules: ws.local.mobileRules || [],
+    idPrefix: 'mob',
+    storageKey: 'mobileRules',
+    connectType: 'CONNECT_MOBILE_RULE',
+    maxMinutes: 1440,
+  });
+}
+
+function renderSavedBandwidthRulesTable() {
+  renderSavedRulesFor({
+    containerId: 'savedBwRulesTable',
+    rules: ws.local.bandwidthRules || [],
+    idPrefix: 'bw',
+    storageKey: 'bandwidthRules',
+    connectType: 'CONNECT_BANDWIDTH_RULE',
+    maxMinutes: 120,
+  });
+}
+
+function renderSubaccountsFor({ containerId, subs, connectType, suffixLabel }) {
+  const wrap = document.getElementById(containerId);
   if (!subs.length) {
     wrap.innerHTML = `<p class="section-desc">—</p>`;
     return;
@@ -297,16 +412,111 @@ function renderSubaccountsTable() {
       const sub = subs.find((s) => s.id === btn.dataset.subConnect);
       if (!sub) return;
       const res = await sendBg({
-        type: 'CONNECT_DYNAMIC_RULE',
+        type: connectType,
         rule: {
           id: `${sub.id}-quick`,
           subaccountId: sub.id,
-          name: `${sub.name} · Auto`,
+          name: `${sub.name} · ${suffixLabel}`,
           rotationType: 'ROTATING',
           protocol: 'http',
         },
       });
       handleConnectFeedback(res);
+      await loadState();
+    });
+  });
+}
+
+function renderSubaccountsTable() {
+  renderSubaccountsFor({
+    containerId: 'subaccountsTable',
+    subs: ws.account.dynamic?.subaccounts || [],
+    connectType: 'CONNECT_DYNAMIC_RULE',
+    suffixLabel: 'Auto',
+  });
+}
+
+function renderMobileSubaccountsTable() {
+  renderSubaccountsFor({
+    containerId: 'mobileSubaccountsTable',
+    subs: ws.account.mobile?.subaccounts || [],
+    connectType: 'CONNECT_MOBILE_RULE',
+    suffixLabel: 'Mobile',
+  });
+}
+
+function renderBandwidthAccountsTable() {
+  const wrap = document.getElementById('bandwidthAccountsTable');
+  const items = ws.account.bandwidth?.items || [];
+  if (!items.length) {
+    wrap.innerHTML = `<p class="section-desc">—</p>`;
+    return;
+  }
+  const activeId = ws.local.activeProxy?.id;
+  wrap.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>${escapeHtml(ws.t('gatewayRegion'))}</th>
+          <th>${escapeHtml(ws.t('bandwidthSpeed'))}</th>
+          <th>${escapeHtml(ws.t('host'))}</th>
+          <th>${escapeHtml(ws.t('expires'))}</th>
+          <th>${escapeHtml(ws.t('status'))}</th>
+          <th style="text-align:right">${escapeHtml(ws.t('action'))}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items
+          .map((a) => {
+            const active = isActiveBandwidthAccount(a);
+            const isAct = activeId?.startsWith(`bw:${a.id}`);
+            const regName = bandwidthRegionLabel(a);
+            const exp = a.expire_time ? new Date(a.expire_time).toLocaleDateString() : '—';
+            return `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(a.note || regName)}</strong>
+                  ${a.note ? `<div class="section-desc">${escapeHtml(regName)}</div>` : ''}
+                </td>
+                <td><span class="pill pill-brand">${Number(a.bandwidth_mbps)} Mbps</span></td>
+                <td class="mono">${escapeHtml(a.host)}:${escapeHtml(a.http_port)}</td>
+                <td>${escapeHtml(exp)}</td>
+                <td><span class="pill ${active ? 'pill-ok' : 'pill-muted'}">${escapeHtml(a.status)}</span></td>
+                <td>
+                  <div class="cell-actions">
+                    <button class="btn btn-sm ${isAct ? 'btn-ok-soft' : 'btn-primary'}" data-bw-connect="${escapeHtml(a.id)}" ${!active ? 'disabled' : ''}>
+                      ${isAct ? `✓ ${escapeHtml(ws.t('active'))}` : escapeHtml(ws.t('connect'))}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('')}
+      </tbody>
+    </table>
+  `;
+
+  wrap.querySelectorAll('[data-bw-connect]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const acc = items.find((a) => a.id === btn.dataset.bwConnect);
+      if (!acc || !isActiveBandwidthAccount(acc)) return;
+      if (ws.local.activeProxy?.id?.startsWith(`bw:${acc.id}`)) {
+        if (!(await disconnectActiveProxy())) return;
+      } else {
+        const regName = bandwidthRegionLabel(acc);
+        const res = await sendBg({
+          type: 'CONNECT_BANDWIDTH_RULE',
+          rule: {
+            id: `${acc.id}-quick`,
+            accountId: acc.id,
+            name: acc.note ? `${acc.note} (${acc.bandwidth_mbps} Mbps)` : `${regName} · ${acc.bandwidth_mbps} Mbps`,
+            rotationType: 'ROTATING',
+            protocol: 'http',
+          },
+        });
+        handleConnectFeedback(res);
+      }
       await loadState();
     });
   });
@@ -345,7 +555,7 @@ function renderStaticTable() {
             const exp = r.expire_time ? new Date(r.expire_time).toLocaleDateString() : '—';
             return `
               <tr>
-                <td class="mono"><strong>${escapeHtml(r.host)}:${r.port}</strong></td>
+                <td class="mono"><strong>${escapeHtml(r.host)}:${escapeHtml(r.port)}</strong></td>
                 <td>${ccBadgeHtml(cc)}${escapeHtml(r.region_code)}</td>
                 <td><span class="pill pill-brand">${escapeHtml(tier)}</span></td>
                 <td>${escapeHtml(exp)}</td>
@@ -369,7 +579,7 @@ function renderStaticTable() {
       const resource = list.find((r) => r.id === btn.dataset.staticId);
       if (!resource) return;
       if (ws.local.activeProxy?.id === `static:${resource.id}`) {
-        await sendBg({ type: 'DISCONNECT' });
+        if (!(await disconnectActiveProxy())) return;
       } else {
         const res = await sendBg({ type: 'CONNECT_STATIC_PLATFORM', resource });
         handleConnectFeedback(res);
@@ -406,7 +616,7 @@ function renderLocalTable() {
               <tr>
                 <td><strong>${escapeHtml(p.remark || `${p.host}:${p.port}`)}</strong></td>
                 <td><span class="pill pill-muted">${escapeHtml(p.protocol.toUpperCase())}</span></td>
-                <td class="mono">${escapeHtml(p.host)}:${p.port}</td>
+                <td class="mono">${escapeHtml(p.host)}:${escapeHtml(p.port)}</td>
                 <td class="mono">${escapeHtml(p.username || '—')}</td>
                 <td>
                   <div class="cell-actions">
@@ -429,7 +639,7 @@ function renderLocalTable() {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.localConnect;
       if (ws.local.activeProxy?.id === id) {
-        await sendBg({ type: 'DISCONNECT' });
+        if (!(await disconnectActiveProxy())) return;
       } else {
         const res = await sendBg({ type: 'CONNECT_LOCAL', id });
         handleConnectFeedback(res);
@@ -458,7 +668,7 @@ function renderLocalTable() {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.localDel;
       if (ws.local.activeProxy?.id === id) {
-        await sendBg({ type: 'DISCONNECT' });
+        if (!(await disconnectActiveProxy())) return;
       }
       const next = ws.local.localProxies.filter((x) => x.id !== id);
       const nextRecent = ws.local.recent.filter((x) => x.id !== id);
@@ -557,81 +767,119 @@ function renderBulkPreview() {
   `;
 }
 
-async function loadCountries() {
-  const res = await sendBg({ type: 'GET_REGIONS', query: { level: 'COUNTRY' } });
-  ws.countries = res.ok && Array.isArray(res.data) ? res.data : [];
-  const sel = document.getElementById('ruleCountry');
+function resetDependentRegionSelects(product, { clearProvince = false, clearCity = false } = {}) {
+  const bucket = ws.regions[product];
+  const ids = REGION_DOM[product];
+  if (clearProvince) {
+    bucket.provinces = [];
+    const provSel = document.getElementById(ids.province);
+    provSel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
+    provSel.value = '';
+    provSel.disabled = true;
+  }
+  if (clearCity) {
+    bucket.cities = [];
+    const citySel = document.getElementById(ids.city);
+    citySel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
+    citySel.value = '';
+    citySel.disabled = true;
+  }
+}
+
+async function loadCountries(product = 'dynamic', force = false) {
+  const bucket = ws.regions[product];
+  const ids = REGION_DOM[product];
+  const loc = apiRegionLocale();
+  if (!force && bucket.countries.length > 0 && bucket.loadedLocale === loc) return;
+  const seq = ++bucket.countrySeq;
+  bucket.provinceSeq += 1;
+  bucket.citySeq += 1;
+  resetDependentRegionSelects(product, { clearProvince: true, clearCity: true });
+  const res = await sendBg({ type: 'GET_REGIONS', product, query: { level: 'COUNTRY', locale: loc } });
+  if (seq !== bucket.countrySeq) return;
+  bucket.countries = res.ok && Array.isArray(res.data) ? res.data : [];
+  bucket.loadedLocale = loc;
+  const sel = document.getElementById(ids.country);
+  const prev = sel.value;
   sel.innerHTML =
     `<option value="">${escapeHtml(ws.t('anyCountry'))}</option>` +
-    ws.countries
+    bucket.countries
       .map((c) => `<option value="${escapeHtml(c.region_code)}">${escapeHtml(c.name)} (${escapeHtml(c.region_code)})</option>`)
       .join('');
+  if (prev && bucket.countries.some((c) => c.region_code === prev)) sel.value = prev;
+  resetDependentRegionSelects(product, { clearProvince: true, clearCity: true });
 }
 
-async function loadProvinces(countryCode) {
-  const provSel = document.getElementById('ruleProvince');
-  const citySel = document.getElementById('ruleCity');
-  citySel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
-  citySel.disabled = true;
+async function loadProvinces(product, countryCode) {
+  const bucket = ws.regions[product];
+  const ids = REGION_DOM[product];
+  const seq = ++bucket.provinceSeq;
+  bucket.citySeq += 1;
+  resetDependentRegionSelects(product, { clearProvince: true, clearCity: true });
 
-  if (!countryCode) {
-    provSel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
-    provSel.disabled = true;
-    return;
-  }
-  const cObj = ws.countries.find((c) => c.region_code === countryCode);
-  if (!cObj?.has_children) {
-    provSel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
-    provSel.disabled = true;
-    return;
-  }
-  const res = await sendBg({ type: 'GET_REGIONS', query: { level: 'PROVINCE', countryCode } });
-  ws.provinces = res.ok && Array.isArray(res.data) ? res.data : [];
-  provSel.disabled = ws.provinces.length === 0;
+  if (!countryCode) return;
+  const cObj = bucket.countries.find((c) => c.region_code === countryCode);
+  if (!cObj?.has_children) return;
+  const res = await sendBg({
+    type: 'GET_REGIONS',
+    product,
+    query: { level: 'PROVINCE', countryCode, locale: apiRegionLocale() },
+  });
+  if (seq !== bucket.provinceSeq) return;
+  bucket.provinces = res.ok && Array.isArray(res.data) ? res.data : [];
+  const provSel = document.getElementById(ids.province);
+  provSel.disabled = bucket.provinces.length === 0;
   provSel.innerHTML =
     `<option value="">${escapeHtml(ws.t('anyOption'))}</option>` +
-    ws.provinces.map((p) => `<option value="${escapeHtml(p.region_code)}">${escapeHtml(p.name)}</option>`).join('');
+    bucket.provinces.map((p) => `<option value="${escapeHtml(p.region_code)}">${escapeHtml(p.name)}</option>`).join('');
 }
 
-async function loadCities(countryCode, provinceCode) {
-  const citySel = document.getElementById('ruleCity');
-  if (!countryCode || !provinceCode) {
-    citySel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
-    citySel.disabled = true;
-    return;
-  }
-  const pObj = ws.provinces.find((p) => p.region_code === provinceCode);
-  if (!pObj?.has_children) {
-    citySel.innerHTML = `<option value="">${escapeHtml(ws.t('anyOption'))}</option>`;
-    citySel.disabled = true;
-    return;
-  }
-  const res = await sendBg({ type: 'GET_REGIONS', query: { level: 'CITY', countryCode, provinceCode } });
-  ws.cities = res.ok && Array.isArray(res.data) ? res.data : [];
-  citySel.disabled = ws.cities.length === 0;
+async function loadCities(product, countryCode, provinceCode) {
+  const bucket = ws.regions[product];
+  const ids = REGION_DOM[product];
+  const seq = ++bucket.citySeq;
+  resetDependentRegionSelects(product, { clearCity: true });
+
+  if (!countryCode || !provinceCode) return;
+  const pObj = bucket.provinces.find((p) => p.region_code === provinceCode);
+  if (!pObj?.has_children) return;
+  const res = await sendBg({
+    type: 'GET_REGIONS',
+    product,
+    query: { level: 'CITY', countryCode, provinceCode, locale: apiRegionLocale() },
+  });
+  if (seq !== bucket.citySeq) return;
+  bucket.cities = res.ok && Array.isArray(res.data) ? res.data : [];
+  const citySel = document.getElementById(ids.city);
+  citySel.disabled = bucket.cities.length === 0;
   citySel.innerHTML =
     `<option value="">${escapeHtml(ws.t('anyOption'))}</option>` +
-    ws.cities.map((c) => `<option value="${escapeHtml(c.region_code)}">${escapeHtml(c.name)}</option>`).join('');
+    bucket.cities.map((c) => `<option value="${escapeHtml(c.region_code)}">${escapeHtml(c.name)}</option>`).join('');
 }
 
-function readRuleFromForm() {
-  const subaccountId = document.getElementById('ruleSubaccount').value;
-  const countryCode = document.getElementById('ruleCountry').value;
-  const provinceCode = document.getElementById('ruleProvince').value;
-  const cityCode = document.getElementById('ruleCity').value;
-  const rotationType = document.getElementById('ruleRotation').value;
-  const durationMinutes = Number(document.getElementById('ruleDuration').value) || 10;
-  const countryName = ws.countries.find((c) => c.region_code === countryCode)?.name || '';
-  const provinceName = ws.provinces.find((p) => p.region_code === provinceCode)?.name || '';
-  const cityName = ws.cities.find((c) => c.region_code === cityCode)?.name || '';
-  const rawName = document.getElementById('ruleName').value.trim();
-  const modeTxt = rotationType === 'STICKY' ? `Sticky ${durationMinutes}m` : 'Rotating';
+function readRuleFromForm(product = 'dynamic') {
+  const bucket = ws.regions[product];
+  const isMobile = product === 'mobile';
+  const isBandwidth = product === 'bandwidth';
+  const prefix = isMobile ? 'mobileRule' : isBandwidth ? 'bwRule' : 'rule';
+  const targetId = document.getElementById(isBandwidth ? 'bwRuleAccount' : `${prefix}Subaccount`).value;
+  const countryCode = document.getElementById(`${prefix}Country`).value;
+  const provinceCode = document.getElementById(`${prefix}Province`).value;
+  const cityCode = document.getElementById(`${prefix}City`).value;
+  const rotationType = document.getElementById(`${prefix}Rotation`).value;
+  const maxMinutes = isMobile ? 1440 : 120;
+  const durationMinutes = Math.min(maxMinutes, Math.max(1, Math.round(Number(document.getElementById(`${prefix}Duration`).value) || 10)));
+  const countryName = bucket.countries.find((c) => c.region_code === countryCode)?.name || '';
+  const provinceName = bucket.provinces.find((p) => p.region_code === provinceCode)?.name || '';
+  const cityName = bucket.cities.find((c) => c.region_code === cityCode)?.name || '';
+  const rawName = document.getElementById(`${prefix}Name`).value.trim();
+  const modeTxt = formatStickyMode(rotationType, durationMinutes, maxMinutes);
   const name = rawName || `${countryName || countryCode || 'Global'} · ${modeTxt}`;
 
   return {
     id: crypto.randomUUID(),
     name,
-    subaccountId,
+    ...(isBandwidth ? { accountId: targetId } : { subaccountId: targetId }),
     countryCode,
     countryName,
     provinceCode,
@@ -666,8 +914,9 @@ async function syncAccount() {
   btn.disabled = false;
   if (res.ok && res.data) {
     ws.account = res.data;
-    if (ws.account.signedIn && ws.countries.length === 0) {
-      loadCountries();
+    if (ws.account.signedIn) {
+      const targetTab = ['dynamic', 'mobile', 'bandwidth'].includes(ws.platformTab) ? ws.platformTab : 'dynamic';
+      loadCountries(targetTab);
     }
   }
   renderTopStatus();
@@ -683,8 +932,12 @@ function bindEvents() {
     b.addEventListener('click', () => {
       ws.platformTab = b.dataset.ptab;
       document.querySelectorAll('#platformTabs .seg-btn').forEach((x) => x.classList.toggle('is-active', x === b));
-      document.getElementById('ptab-dynamic').classList.toggle('hidden', ws.platformTab !== 'dynamic');
-      document.getElementById('ptab-static').classList.toggle('hidden', ws.platformTab !== 'static');
+      for (const tab of ['dynamic', 'mobile', 'bandwidth', 'static']) {
+        document.getElementById(`ptab-${tab}`).classList.toggle('hidden', ws.platformTab !== tab);
+      }
+      if (ws.account.signedIn && ['dynamic', 'mobile', 'bandwidth'].includes(ws.platformTab)) {
+        loadCountries(ws.platformTab);
+      }
     });
   });
 
@@ -697,7 +950,7 @@ function bindEvents() {
   document.getElementById('goBulkBtn').addEventListener('click', () => switchSection('bulk'));
 
   document.getElementById('topDisconnectBtn').addEventListener('click', async () => {
-    await sendBg({ type: 'DISCONNECT' });
+    if (!(await disconnectActiveProxy())) return;
     await loadState();
   });
 
@@ -726,34 +979,69 @@ function bindEvents() {
     renderPlatformSection();
     renderLocalTable();
     renderBulkPreview();
+    if (ws.account.signedIn && ['dynamic', 'mobile', 'bandwidth'].includes(ws.platformTab)) {
+      loadCountries(ws.platformTab, true);
+    }
   });
 
-  // Dynamic rule controls
-  document.getElementById('ruleRotation').addEventListener('change', (e) => {
-    document.getElementById('ruleDurationField').classList.toggle('hidden', e.target.value !== 'STICKY');
-  });
-  document.getElementById('ruleCountry').addEventListener('change', (e) => loadProvinces(e.target.value));
-  document.getElementById('ruleProvince').addEventListener('change', (e) => {
-    loadCities(document.getElementById('ruleCountry').value, e.target.value);
-  });
+  // Dynamic Residential, Mobile 4G/5G & Unlimited Bandwidth rule controls
+  const ruleBindings = [
+    {
+      product: 'dynamic',
+      prefix: 'rule',
+      formId: 'dynamicRuleForm',
+      connectBtnId: 'connectRuleNowBtn',
+      storageKey: 'dynamicRules',
+      connectType: 'CONNECT_DYNAMIC_RULE',
+      idField: 'subaccountId',
+    },
+    {
+      product: 'mobile',
+      prefix: 'mobileRule',
+      formId: 'mobileRuleForm',
+      connectBtnId: 'connectMobileRuleNowBtn',
+      storageKey: 'mobileRules',
+      connectType: 'CONNECT_MOBILE_RULE',
+      idField: 'subaccountId',
+    },
+    {
+      product: 'bandwidth',
+      prefix: 'bwRule',
+      formId: 'bwRuleForm',
+      connectBtnId: 'connectBwRuleNowBtn',
+      storageKey: 'bandwidthRules',
+      connectType: 'CONNECT_BANDWIDTH_RULE',
+      idField: 'accountId',
+    },
+  ];
 
-  document.getElementById('dynamicRuleForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const rule = readRuleFromForm();
-    if (!rule.subaccountId) return;
-    const next = [rule, ...(ws.local.dynamicRules || [])];
-    await chrome.storage.local.set({ dynamicRules: next });
-    document.getElementById('ruleName').value = '';
-    await loadState();
-  });
-
-  document.getElementById('connectRuleNowBtn').addEventListener('click', async () => {
-    const rule = readRuleFromForm();
-    if (!rule.subaccountId) return;
-    const res = await sendBg({ type: 'CONNECT_DYNAMIC_RULE', rule, forceRefresh: true });
-    handleConnectFeedback(res);
-    await loadState();
-  });
+  for (const cfg of ruleBindings) {
+    document.getElementById(`${cfg.prefix}Rotation`).addEventListener('change', (e) => {
+      document.getElementById(`${cfg.prefix}DurationField`).classList.toggle('hidden', e.target.value !== 'STICKY');
+    });
+    document.getElementById(`${cfg.prefix}Country`).addEventListener('change', (e) => {
+      loadProvinces(cfg.product, e.target.value);
+    });
+    document.getElementById(`${cfg.prefix}Province`).addEventListener('change', (e) => {
+      loadCities(cfg.product, document.getElementById(`${cfg.prefix}Country`).value, e.target.value);
+    });
+    document.getElementById(cfg.formId).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rule = readRuleFromForm(cfg.product);
+      if (!rule[cfg.idField]) return;
+      const next = [rule, ...(ws.local[cfg.storageKey] || [])];
+      await chrome.storage.local.set({ [cfg.storageKey]: next });
+      document.getElementById(`${cfg.prefix}Name`).value = '';
+      await loadState();
+    });
+    document.getElementById(cfg.connectBtnId).addEventListener('click', async () => {
+      const rule = readRuleFromForm(cfg.product);
+      if (!rule[cfg.idField]) return;
+      const res = await sendBg({ type: cfg.connectType, rule, forceRefresh: true });
+      handleConnectFeedback(res);
+      await loadState();
+    });
+  }
 
   // Smart parse & Add/Edit proxy form
   const runSmartParse = () => {
@@ -791,8 +1079,8 @@ function bindEvents() {
     e.preventDefault();
     const editId = document.getElementById('editProxyId').value;
     const host = document.getElementById('fHost').value.trim();
-    const port = Number(document.getElementById('fPort').value);
-    if (!isValidHost(host) || !isValidPort(port)) {
+    const port = parseStrictPort(document.getElementById('fPort').value);
+    if (!isValidHost(host) || port === null) {
       showAlert(ws.t('parseFail'));
       return;
     }
@@ -867,7 +1155,7 @@ function bindEvents() {
 
   document.getElementById('clearLocalBtn').addEventListener('click', async () => {
     if (ws.local.activeProxy?.source === 'local') {
-      await sendBg({ type: 'DISCONNECT' });
+      if (!(await disconnectActiveProxy())) return;
     }
     await chrome.storage.local.set({
       localProxies: [],
@@ -880,6 +1168,8 @@ function bindEvents() {
 async function init() {
   bindEvents();
   document.getElementById('ruleDurationField').classList.add('hidden');
+  document.getElementById('mobileRuleDurationField').classList.add('hidden');
+  document.getElementById('bwRuleDurationField').classList.add('hidden');
   const hash = location.hash.replace(/^#/, '');
   if (['platform', 'local', 'add', 'bulk', 'settings'].includes(hash)) {
     switchSection(hash);

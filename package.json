@@ -1,7 +1,7 @@
 {
   "name": "ipcrazy-proxy-extension",
-  "version": "1.0.1",
-  "description": "Official Chrome Extension (Manifest V3) for IPCrazy residential & static ISP proxies plus custom local HTTP/HTTPS/SOCKS5 profiles.",
+  "version": "1.1.0",
+  "description": "Official Chrome Extension (Manifest V3) for IPCrazy dynamic residential, mobile 4G/5G, unlimited bandwidth & static ISP proxies plus custom local HTTP/HTTPS/SOCKS5 profiles.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

@@ -25,7 +25,7 @@ Ready-to-paste copy, localized ASO store fields, Featured Badge nomination answe
 
 ## 2. Full Description (English — ASO & Trust-Optimized)
 
-Manage and switch between custom local HTTP, HTTPS, and SOCKS5 proxies—or your synced IPCrazy dynamic residential and static ISP endpoints—in one click directly from the Chrome toolbar.
+Manage and switch between custom local HTTP, HTTPS, and SOCKS5 proxies—or your synced IPCrazy dynamic residential, mobile 4G/5G, unlimited bandwidth, and static ISP endpoints—in one click directly from the Chrome toolbar.
 
 Built natively on **Manifest V3**, **100% open source (MIT)**, with **zero tracking** and **no account required**. Ideal for multi-region localization QA, ad verification, SEO/SERP monitoring, e-commerce operations, and web development.
 
@@ -36,8 +36,8 @@ Built natively on **Manifest V3**, **100% open source (MIT)**, with **zero track
 • **Automatic HTTP/HTTPS 407 Proxy Authentication**: Handles `407 Proxy Authentication Required` challenges cleanly in the background via Manifest V3 `webRequestAuthProvider` with built-in retry-loop protection, eliminating repeated browser login popups.
 • **Smart Paste & TXT/CSV Bulk Import**: Paste standard URLs (`http://user:pass@host:port#Label`), `host:port:user:pass`, `user:pass@host:port`, key-value blocks, or `cURL` commands for instant auto-fill—or bulk import TXT/CSV lists with live preview and deduplication.
 • **Live 1-Click Exit IP Verification**: Confirm your active exit IP, country, city, ISP, and round-trip latency directly inside the popup.
-• **Automatic IPCrazy Account Sync (Optional)**: Detects your signed-in session on ipcrazy.com to access Dynamic Residential (Pay-by-GB) sub-accounts and Static ISP (Standard, Native & Carrier Native) endpoints without manually copying passwords.
-• **Saved Dynamic Exit Rules**: Save reusable country, state/province, city, and rotating or sticky session (1–120 min) presets for multi-region testing.
+• **Automatic IPCrazy Account Sync (Optional)**: Detects your signed-in session on ipcrazy.com to access Dynamic Residential (Pay-by-GB), Mobile 4G/5G (Pay-by-GB, up to 24h sticky), Unlimited Bandwidth Dynamic (229 countries), and Static ISP (Standard, Native & Carrier Native) endpoints without manually copying passwords.
+• **Saved Dynamic, Mobile & Unlimited Exit Rules**: Save reusable country, state/province, city, and rotating or sticky session presets (1–120 min for residential/unlimited, 1–1440 min for mobile 4G/5G) for multi-region testing.
 • **Custom Direct Connection List**: Keep `localhost`, internal subnets, or designated domains on a direct connection.
 • **Privacy First & Open Source**: Local proxy profiles are stored on your device (`chrome.storage.local`) and are never synchronized to our servers, with zero analytics or third-party tracking SDKs. On-demand live IP verification contacts IPCrazy's first-party network diagnostic endpoint, and optional account sync uses browser session storage (`chrome.storage.session`, Chrome 102+). Full MIT source code: https://github.com/ipcrazy-com/ipcrazy-proxy-extension
 • **8-Language UI**: Full interface in English, 简体中文, Español, Deutsch, Français, 日本語, Português, and 한국어.
@@ -59,7 +59,7 @@ Built natively on **Manifest V3**, **100% open source (MIT)**, with **zero track
   • **无弹窗 407 自动鉴权**：基于 Manifest V3 `webRequestAuthProvider` 后台自动处理 HTTP/HTTPS 代理账密认证，内置防重试循环保护，告别浏览器反复弹出登录框。
   • **智能粘贴与 TXT/CSV 批量导入**：直接粘贴标准代理 URL、`host:port:user:pass`、`user:pass@host:port`、键值对文本或 `cURL` 命令即可自动解析填入，支持 TXT/CSV 批量预览与去重导入。
   • **一键实时验证出口 IP**：在弹窗内直接查看当前出口 IP、国家、城市、ISP 与往返延迟。
-  • **IPCrazy 账号自动同步（可选）**：自动识别已登录的 ipcrazy.com 会话，免复制密码直接拉取动态住宅子账号与静态 ISP 节点，支持按国家/州/城市与轮换/粘性会话（1–120 分钟）保存预设。
+  • **IPCrazy 账号自动同步（可选）**：自动识别已登录的 ipcrazy.com 会话，免复制密码直接拉取动态住宅、移动 4G/5G（最长 24 小时粘性）、不限流量动态（全球 229 国）与静态 ISP 节点，支持按国家/州/城市与轮换/粘性会话保存预设。
   • **自定义直连列表**：轻松将 `localhost`、内网网段或指定域名设为直连。
   • **本地隐私优先**：本地配置保存在设备 `chrome.storage.local` 且不向服务端同步，无第三方统计 SDK；点击出口 IP 检测时仅请求 IPCrazy 官方诊断接口，账号同步为可选功能；开源代码：https://github.com/ipcrazy-com/ipcrazy-proxy-extension
 
@@ -149,7 +149,7 @@ Built natively on **Manifest V3**, **100% open source (MIT)**, with **zero track
   > Required to store user-created local proxy profiles, saved dynamic exit rules, recent connection history, bypass list, and UI language preference strictly in `chrome.storage.local`, and temporary session credentials in `chrome.storage.session`.
 
 - **`webRequest` & `webRequestAuthProvider` justification**:
-  > Required to listen to `chrome.webRequest.onAuthRequired` (`asyncBlocking`) solely for `details.isProxy === true` challenges so authenticated HTTP/HTTPS proxies work without repeated browser credential dialogs.
+  > Required to listen to `chrome.webRequest.onAuthRequired` (`asyncBlocking`) solely for `details.isProxy === true` challenges matching the active proxy's `(host, port)` so authenticated HTTP/HTTPS proxies work without repeated browser credential dialogs.
 
 - **Host permissions (`https://ipcrazy.com/*` and `<all_urls>`) justification**:
   > `https://ipcrazy.com/*` is used to check the user's signed-in IPCrazy session, list their dynamic/static proxy resources, and verify their active exit IP via `https://ipcrazy.com/api/tools/my-ip`. `<all_urls>` is required exclusively by Manifest V3 `chrome.webRequest.onAuthRequired` to answer `407 Proxy Authentication Required` challenges when browsing any website through an authenticated HTTP/HTTPS proxy; the extension never reads, modifies, or injects scripts into third-party web pages.
@@ -178,7 +178,7 @@ Submit at https://support.google.com/chrome_webstore/contact/one_stop_support (*
 
 The exact same `dist/ipcrazy-proxy-v*.zip` package works unmodified on Microsoft Edge Add-ons:
 1. Open https://partner.microsoft.com/dashboard/microsoftedge/overview and create a free developer account (no registration fee).
-2. Upload the latest `ipcrazy-proxy-v1.0.1.zip` (built via `npm run build` or GitHub Releases once tagged `v1.0.1`).
+2. Upload the latest `ipcrazy-proxy-v1.1.0.zip` (built via `npm run build` or GitHub Releases once tagged `v1.1.0`).
 3. Reuse the 8-language store listings from Sections 1–3 above and screenshots from `store-assets/`.
 4. Set Category: **Developer Tools** (or **Productivity**).
 5. Paste the exact same permission justifications from Section 4 in the **Notes for certification** box.

@@ -5,8 +5,41 @@
 
 export const IPCRAZY_ORIGIN = 'https://ipcrazy.com';
 
-const ALLOWED_BRIDGE_PATH =
-  /^\/api\/v1\/(?:dynamic\/subaccounts\/[0-9a-f-]{36}|static\/resources\/[0-9a-f-]{36})\/credentials$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const ALLOWED_BRIDGE_PATH =
+  /^\/api\/v1\/(?:(?:dynamic|mobile)\/subaccounts|bandwidth\/accounts|static\/resources)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/credentials$/i;
+
+function assertUuid(id, label) {
+  if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+    throw new ApiError(400, 'INVALID_ID', `Invalid ${label} ID`);
+  }
+  return id;
+}
+
+function buildRegionParams({ level = 'COUNTRY', countryCode, provinceCode, locale } = {}) {
+  const params = new URLSearchParams({ level });
+  if (countryCode) params.set('country_code', countryCode);
+  if (provinceCode) params.set('province_code', provinceCode);
+  if (locale === 'zh' || locale === 'en') params.set('locale', locale);
+  return params.toString();
+}
+
+function clampStickyMinutes(raw, maxMinutes) {
+  const num = Math.round(Number(raw) || 10);
+  return Math.min(maxMinutes, Math.max(1, num));
+}
+
+function buildCredentialPayload(rule, maxMinutes) {
+  const isSticky = rule?.rotationType === 'STICKY';
+  return {
+    ...(rule?.countryCode ? { country_code: rule.countryCode } : {}),
+    ...(rule?.provinceCode ? { province_code: rule.provinceCode } : {}),
+    ...(rule?.cityCode ? { city_code: rule.cityCode } : {}),
+    rotation_type: isSticky ? 'STICKY' : 'ROTATING',
+    ...(isSticky ? { session_duration_minutes: clampStickyMinutes(rule?.durationMinutes, maxMinutes) } : {}),
+  };
+}
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -68,11 +101,43 @@ export async function fetchDynamicOverview() {
 /**
  * Fetch Dynamic Residential region hierarchy (COUNTRY / PROVINCE / CITY).
  */
-export async function fetchDynamicRegions({ level = 'COUNTRY', countryCode, provinceCode } = {}) {
-  const params = new URLSearchParams({ level });
-  if (countryCode) params.set('country_code', countryCode);
-  if (provinceCode) params.set('province_code', provinceCode);
-  const res = await fetchJson(`/api/v1/dynamic/regions?${params.toString()}`);
+export async function fetchDynamicRegions(query = {}) {
+  const res = await fetchJson(`/api/v1/dynamic/regions?${buildRegionParams(query)}`);
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
+ * Fetch user's Mobile 4G/5G Dynamic sub-accounts and remaining GB.
+ */
+export async function fetchMobileOverview() {
+  const res = await fetchJson('/api/v1/mobile');
+  return res?.data || { subaccounts: [], remaining_gb: '0.000000', credentials_enabled: false };
+}
+
+/**
+ * Fetch Mobile 4G/5G region hierarchy (COUNTRY / PROVINCE / CITY).
+ */
+export async function fetchMobileRegions(query = {}) {
+  const res = await fetchJson(`/api/v1/mobile/regions?${buildRegionParams(query)}`);
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
+ * Fetch user's Unlimited Bandwidth Dynamic accounts.
+ */
+export async function fetchBandwidthAccounts() {
+  const res = await fetchJson('/api/v1/bandwidth/accounts');
+  return {
+    credentials_enabled: Boolean(res?.data?.credentials_enabled),
+    items: Array.isArray(res?.data?.items) ? res.data.items : [],
+  };
+}
+
+/**
+ * Fetch Unlimited Bandwidth exit region hierarchy (229 countries, COUNTRY / PROVINCE / CITY).
+ */
+export async function fetchBandwidthExitRegions(query = {}) {
+  const res = await fetchJson(`/api/v1/bandwidth/exit-regions?${buildRegionParams(query)}`);
   return Array.isArray(res?.data) ? res.data : [];
 }
 
@@ -135,16 +200,29 @@ async function postCredentialRoute(path, body = undefined) {
  * Generate live Dynamic Residential credentials for a sub-account + exit rule.
  */
 export async function fetchDynamicCredentials(subaccountId, rule) {
-  const body = {
-    ...(rule.countryCode ? { country_code: rule.countryCode } : {}),
-    ...(rule.provinceCode ? { province_code: rule.provinceCode } : {}),
-    ...(rule.cityCode ? { city_code: rule.cityCode } : {}),
-    rotation_type: rule.rotationType === 'STICKY' ? 'STICKY' : 'ROTATING',
-    ...(rule.rotationType === 'STICKY'
-      ? { session_duration_minutes: Number(rule.durationMinutes) || 10 }
-      : {}),
-  };
-  const res = await postCredentialRoute(`/api/v1/dynamic/subaccounts/${subaccountId}/credentials`, body);
+  const id = assertUuid(subaccountId, 'dynamic sub-account');
+  const body = buildCredentialPayload(rule, 120);
+  const res = await postCredentialRoute(`/api/v1/dynamic/subaccounts/${id}/credentials`, body);
+  return res?.data || null;
+}
+
+/**
+ * Generate live Mobile 4G/5G Dynamic credentials (supports sticky sessions up to 1440 min / 24h).
+ */
+export async function fetchMobileCredentials(subaccountId, rule) {
+  const id = assertUuid(subaccountId, 'mobile sub-account');
+  const body = buildCredentialPayload(rule, 1440);
+  const res = await postCredentialRoute(`/api/v1/mobile/subaccounts/${id}/credentials`, body);
+  return res?.data || null;
+}
+
+/**
+ * Generate live Unlimited Bandwidth Dynamic credentials for an active bandwidth account.
+ */
+export async function fetchBandwidthCredentials(accountId, rule) {
+  const id = assertUuid(accountId, 'bandwidth account');
+  const body = buildCredentialPayload(rule, 120);
+  const res = await postCredentialRoute(`/api/v1/bandwidth/accounts/${id}/credentials`, body);
   return res?.data || null;
 }
 
@@ -152,7 +230,8 @@ export async function fetchDynamicCredentials(subaccountId, rule) {
  * Reveal live Static ISP credentials for a customer's static resource.
  */
 export async function fetchStaticCredentials(resourceId) {
-  const res = await postCredentialRoute(`/api/v1/static/resources/${resourceId}/credentials`);
+  const id = assertUuid(resourceId, 'static resource');
+  const res = await postCredentialRoute(`/api/v1/static/resources/${id}/credentials`);
   return res?.data || null;
 }
 

@@ -10,6 +10,8 @@ const state = {
   local: {
     localProxies: [],
     dynamicRules: [],
+    mobileRules: [],
+    bandwidthRules: [],
     recent: [],
     activeProxy: null,
     lastExitCheck: null,
@@ -19,6 +21,8 @@ const state = {
     signedIn: false,
     user: null,
     dynamic: null,
+    mobile: null,
+    bandwidth: { credentials_enabled: false, items: [] },
     staticResources: [],
     synced: false,
   },
@@ -149,11 +153,37 @@ function renderStatus() {
   }
 }
 
+function formatStickyMode(rotationType, durationMinutes, maxMinutes = 120) {
+  if (rotationType !== 'STICKY') return 'Rotating';
+  const mins = Math.min(maxMinutes, Math.max(1, Math.round(Number(durationMinutes) || 10)));
+  return mins >= 60 && mins % 60 === 0 ? `Sticky ${mins / 60}h` : `Sticky ${mins}m`;
+}
+
+function isActiveBandwidthAccount(acc) {
+  if (!acc || acc.status !== 'active') return false;
+  if (!acc.expire_time) return true;
+  const exp = new Date(acc.expire_time).getTime();
+  return Number.isNaN(exp) || exp > Date.now();
+}
+
+function bandwidthRegionLabel(acc) {
+  return state.locale === 'zh'
+    ? acc.gateway_region_name_zh || acc.gateway_region_name_en || acc.gateway_region_code
+    : acc.gateway_region_name_en || acc.gateway_region_name_zh || acc.gateway_region_code;
+}
+
 function renderCounts() {
   document.getElementById('countRecent').textContent = String(state.local.recent.length);
+  const activeDynCount = (state.account.dynamic?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled).length;
+  const activeMobCount = (state.account.mobile?.subaccounts || []).filter((s) => s.status === 'active' && s.enabled).length;
+  const activeBwCount = (state.account.bandwidth?.items || []).filter(isActiveBandwidthAccount).length;
   const platformCount =
-    (state.account.dynamic?.subaccounts?.length || 0) +
+    activeDynCount +
     (state.local.dynamicRules?.length || 0) +
+    activeMobCount +
+    (state.local.mobileRules?.length || 0) +
+    activeBwCount +
+    (state.local.bandwidthRules?.length || 0) +
     (state.account.staticResources?.length || 0);
   document.getElementById('countPlatform').textContent = String(platformCount);
   document.getElementById('countLocal').textContent = String(state.local.localProxies.length);
@@ -272,8 +302,8 @@ function renderList() {
 
   let rendered = 0;
 
-  // 1. Saved Dynamic Exit Rules
-  const rules = state.local.dynamicRules.filter((r) => matchesSearch(r.name, r.countryName, r.countryCode));
+  // 1. Saved Dynamic Residential Exit Rules
+  const rules = (state.local.dynamicRules || []).filter((r) => matchesSearch(r.name, r.countryName, r.countryCode));
   if (rules.length) {
     const lbl = document.createElement('div');
     lbl.className = 'section-label';
@@ -282,7 +312,7 @@ function renderList() {
     for (const rule of rules) {
       const id = `dyn:${rule.id}`;
       const cc = rule.countryCode || '';
-      const mode = rule.rotationType === 'STICKY' ? `Sticky ${rule.durationMinutes || 10}m` : 'Rotating';
+      const mode = formatStickyMode(rule.rotationType, rule.durationMinutes, 120);
       container.appendChild(
         makeProxyCard({
           id,
@@ -308,7 +338,7 @@ function renderList() {
     lbl.textContent = state.t('dynamicTraffic');
     container.appendChild(lbl);
     for (const sub of subs) {
-      const id = `dyn:${sub.id}:ANY:Rotating`;
+      const id = `dyn:${sub.id}-quick`;
       container.appendChild(
         makeProxyCard({
           id,
@@ -330,7 +360,127 @@ function renderList() {
     }
   }
 
-  // 3. Static ISP / Native / Carrier Native resources
+  // 3. Saved Mobile 4G/5G Exit Rules
+  const mobileRules = (state.local.mobileRules || []).filter((r) => matchesSearch(r.name, r.countryName, r.countryCode, 'mobile 4g 5g'));
+  if (mobileRules.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = state.t('savedMobileRules');
+    container.appendChild(lbl);
+    for (const rule of mobileRules) {
+      const id = `mob:${rule.id}`;
+      const cc = rule.countryCode || '';
+      const mode = formatStickyMode(rule.rotationType, rule.durationMinutes, 1440);
+      container.appendChild(
+        makeProxyCard({
+          id,
+          title: rule.name,
+          subtitle: `${state.t('mobileTraffic')} · ${rule.countryName || cc || 'Auto'} · ${mode}`,
+          protocol: rule.protocol || 'http',
+          countryCode: cc,
+          isActive: activeId === id,
+          onConnect: () => connectMobileRule(rule),
+        })
+      );
+      rendered++;
+    }
+  }
+
+  // 4. Mobile 4G/5G Sub-Accounts (quick auto-connect)
+  const mobileSubs = (state.account.mobile?.subaccounts || []).filter(
+    (s) => s.status === 'active' && s.enabled && matchesSearch(s.name, 'mobile 4g 5g')
+  );
+  if (mobileSubs.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = state.t('mobileTraffic');
+    container.appendChild(lbl);
+    for (const sub of mobileSubs) {
+      const id = `mob:${sub.id}-quick`;
+      container.appendChild(
+        makeProxyCard({
+          id,
+          title: sub.name,
+          subtitle: `${state.t('mobileTraffic')} · ${state.t('remaining')}: ${Number(sub.remaining_gb).toFixed(2)} GB`,
+          protocol: 'http',
+          isActive: activeId?.startsWith(`mob:${sub.id}`),
+          onConnect: () =>
+            connectMobileRule({
+              id: `${sub.id}-quick`,
+              subaccountId: sub.id,
+              name: `${sub.name} · Mobile`,
+              rotationType: 'ROTATING',
+              protocol: 'http',
+            }),
+        })
+      );
+      rendered++;
+    }
+  }
+
+  // 5. Saved Unlimited Bandwidth Exit Rules
+  const bwRules = (state.local.bandwidthRules || []).filter((r) => matchesSearch(r.name, r.countryName, r.countryCode, 'unlimited bandwidth'));
+  if (bwRules.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = state.t('savedBandwidthRules');
+    container.appendChild(lbl);
+    for (const rule of bwRules) {
+      const id = `bw:${rule.id}`;
+      const cc = rule.countryCode || '';
+      const mode = formatStickyMode(rule.rotationType, rule.durationMinutes, 120);
+      container.appendChild(
+        makeProxyCard({
+          id,
+          title: rule.name,
+          subtitle: `${state.t('bandwidthTraffic')} · ${rule.countryName || cc || 'Auto'} · ${mode}`,
+          protocol: rule.protocol || 'http',
+          countryCode: cc,
+          isActive: activeId === id,
+          onConnect: () => connectBandwidthRule(rule),
+        })
+      );
+      rendered++;
+    }
+  }
+
+  // 6. Active Unlimited Bandwidth Accounts (quick auto-connect)
+  const bwAccounts = (state.account.bandwidth?.items || []).filter(
+    (a) =>
+      isActiveBandwidthAccount(a) &&
+      matchesSearch(a.note, a.host, a.gateway_region_code, a.gateway_region_name_en, a.gateway_region_name_zh, `${a.bandwidth_mbps}mbps`, 'unlimited bandwidth')
+  );
+  if (bwAccounts.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = state.t('bandwidthTraffic');
+    container.appendChild(lbl);
+    for (const acc of bwAccounts) {
+      const id = `bw:${acc.id}-quick`;
+      const regName = bandwidthRegionLabel(acc);
+      const title = acc.note ? `${acc.note} (${acc.bandwidth_mbps} Mbps)` : `${regName} · ${acc.bandwidth_mbps} Mbps`;
+      container.appendChild(
+        makeProxyCard({
+          id,
+          title,
+          subtitle: `${acc.host}:${acc.http_port} · ${regName}`,
+          protocol: 'http',
+          isActive: activeId?.startsWith(`bw:${acc.id}`),
+          onConnect: () =>
+            connectBandwidthRule({
+              id: `${acc.id}-quick`,
+              accountId: acc.id,
+              name: title,
+              rotationType: 'ROTATING',
+              protocol: 'http',
+            }),
+        })
+      );
+      rendered++;
+    }
+  }
+
+  // 7. Static ISP / Native / Carrier Native resources
   const statics = (state.account.staticResources || []).filter((r) =>
     matchesSearch(r.host, r.ip, r.region_code, r.static_type)
   );
@@ -386,6 +536,7 @@ async function handleConnectResponse(res) {
     } else {
       showAlert(res.error || 'Connection failed');
     }
+    renderList();
     return;
   }
   showAlert('');
@@ -416,6 +567,22 @@ async function connectDynamicRule(rule) {
   await handleConnectResponse(res);
 }
 
+async function connectMobileRule(rule) {
+  state.busyId = rule.id ? `mob:${rule.id}` : `mob:${rule.subaccountId}`;
+  renderList();
+  const res = await sendBg({ type: 'CONNECT_MOBILE_RULE', rule });
+  state.busyId = null;
+  await handleConnectResponse(res);
+}
+
+async function connectBandwidthRule(rule) {
+  state.busyId = rule.id ? `bw:${rule.id}` : `bw:${rule.accountId}`;
+  renderList();
+  const res = await sendBg({ type: 'CONNECT_BANDWIDTH_RULE', rule });
+  state.busyId = null;
+  await handleConnectResponse(res);
+}
+
 async function reconnectRecent(item) {
   if (item.source === 'local') {
     return connectLocal(item.id);
@@ -426,12 +593,22 @@ async function reconnectRecent(item) {
   if (item.source === 'platform-dynamic' && item.meta?.rule) {
     return connectDynamicRule(item.meta.rule);
   }
+  if (item.source === 'platform-mobile' && item.meta?.rule) {
+    return connectMobileRule(item.meta.rule);
+  }
+  if (item.source === 'platform-bandwidth' && item.meta?.rule) {
+    return connectBandwidthRule(item.meta.rule);
+  }
   openWorkspace('platform');
 }
 
 async function handleDisconnect() {
   showAlert('');
-  await sendBg({ type: 'DISCONNECT' });
+  const res = await sendBg({ type: 'DISCONNECT' });
+  if (!res?.ok) {
+    showAlert(res?.error || 'Disconnect failed');
+    return;
+  }
   await reloadLocalState();
 }
 

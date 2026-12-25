@@ -71,6 +71,8 @@
           <div class="head-controls">
             <div class="segmented" id="platformTabs">
               <button class="seg-btn is-active" data-ptab="dynamic" type="button" data-i18n="dynamicTraffic">Dynamic Residential</button>
+              <button class="seg-btn" data-ptab="mobile" type="button" data-i18n="mobileTraffic">Mobile 4G/5G</button>
+              <button class="seg-btn" data-ptab="bandwidth" type="button" data-i18n="bandwidthTraffic">Unlimited Bandwidth</button>
               <button class="seg-btn" data-ptab="static" type="button" data-i18n="staticProxies">Static ISP</button>
             </div>
             <button id="wsSyncBtn" class="btn" type="button" data-i18n="refreshSync">Refresh</button>
@@ -153,6 +155,147 @@
                 <h2 data-i18n="subaccount">Sub-Account</h2>
               </div>
               <div id="subaccountsTable"></div>
+            </div>
+          </div>
+
+          <!-- Mobile 4G/5G sub-view -->
+          <div id="ptab-mobile" class="hidden">
+            <div class="card rule-builder-card">
+              <div class="card-head">
+                <h2 data-i18n="newRule">New Exit Rule</h2>
+                <span class="pill pill-brand" id="mobileRemainingPill">0.00 GB</span>
+              </div>
+              <form id="mobileRuleForm" class="grid-form">
+                <div class="field">
+                  <label data-i18n="subaccount">Sub-Account</label>
+                  <select id="mobileRuleSubaccount" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="remark">Remark / Label</label>
+                  <input id="mobileRuleName" class="input" type="text" placeholder="US Mobile · Sticky 1h" />
+                </div>
+                <div class="field">
+                  <label data-i18n="country">Country</label>
+                  <select id="mobileRuleCountry" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="province">State / Province</label>
+                  <select id="mobileRuleProvince" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="city">City</label>
+                  <select id="mobileRuleCity" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="sessionMode">Session Mode</label>
+                  <select id="mobileRuleRotation" class="select">
+                    <option value="ROTATING" data-i18n="rotating">Rotating (per request)</option>
+                    <option value="STICKY" data-i18n="sticky">Sticky Session</option>
+                  </select>
+                </div>
+                <div class="field" id="mobileRuleDurationField">
+                  <label data-i18n="durationMin">Duration (min)</label>
+                  <select id="mobileRuleDuration" class="select">
+                    <option value="1">1</option>
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="15">15</option>
+                    <option value="30">30</option>
+                    <option value="60">60 (1h)</option>
+                    <option value="120">120 (2h)</option>
+                    <option value="360">360 (6h)</option>
+                    <option value="720">720 (12h)</option>
+                    <option value="1440">1440 (24h)</option>
+                  </select>
+                </div>
+                <div class="field field-actions">
+                  <button id="saveMobileRuleBtn" class="btn" type="submit" data-i18n="saveRule">Save Rule</button>
+                  <button id="connectMobileRuleNowBtn" class="btn btn-primary" type="button" data-i18n="connectNow">Connect Now</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="savedMobileRules">Saved Mobile Exit Rules</h2>
+              </div>
+              <div id="savedMobileRulesTable"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="subaccount">Sub-Account</h2>
+              </div>
+              <div id="mobileSubaccountsTable"></div>
+            </div>
+          </div>
+
+          <!-- Unlimited Bandwidth sub-view -->
+          <div id="ptab-bandwidth" class="hidden">
+            <div class="card rule-builder-card">
+              <div class="card-head">
+                <h2 data-i18n="newRule">New Exit Rule</h2>
+                <span class="pill pill-brand" id="bandwidthSummaryPill">0</span>
+              </div>
+              <form id="bwRuleForm" class="grid-form">
+                <div class="field">
+                  <label data-i18n="bandwidthAccount">Bandwidth Plan</label>
+                  <select id="bwRuleAccount" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="remark">Remark / Label</label>
+                  <input id="bwRuleName" class="input" type="text" placeholder="Unlimited · US Sticky 30m" />
+                </div>
+                <div class="field">
+                  <label data-i18n="country">Country</label>
+                  <select id="bwRuleCountry" class="select"></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="province">State / Province</label>
+                  <select id="bwRuleProvince" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="city">City</label>
+                  <select id="bwRuleCity" class="select" disabled></select>
+                </div>
+                <div class="field">
+                  <label data-i18n="sessionMode">Session Mode</label>
+                  <select id="bwRuleRotation" class="select">
+                    <option value="ROTATING" data-i18n="rotating">Rotating (per request)</option>
+                    <option value="STICKY" data-i18n="sticky">Sticky Session</option>
+                  </select>
+                </div>
+                <div class="field" id="bwRuleDurationField">
+                  <label data-i18n="durationMin">Duration (min)</label>
+                  <select id="bwRuleDuration" class="select">
+                    <option value="1">1</option>
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="15">15</option>
+                    <option value="30">30</option>
+                    <option value="60">60</option>
+                    <option value="120">120</option>
+                  </select>
+                </div>
+                <div class="field field-actions">
+                  <button id="saveBwRuleBtn" class="btn" type="submit" data-i18n="saveRule">Save Rule</button>
+                  <button id="connectBwRuleNowBtn" class="btn btn-primary" type="button" data-i18n="connectNow">Connect Now</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="savedBandwidthRules">Saved Unlimited Exit Rules</h2>
+              </div>
+              <div id="savedBwRulesTable"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 data-i18n="bandwidthAccount">Bandwidth Plan</h2>
+              </div>
+              <div id="bandwidthAccountsTable"></div>
             </div>
           </div>
 

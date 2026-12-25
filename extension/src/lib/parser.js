@@ -25,9 +25,21 @@ export function normalizeProtocol(raw) {
   return 'http';
 }
 
+function parseStrictDecimalPort(port) {
+  if (typeof port === 'number') {
+    return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
+  }
+  if (typeof port === 'string') {
+    const trimmed = port.trim();
+    if (!/^\d{1,5}$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return n >= 1 && n <= 65535 ? n : null;
+  }
+  return null;
+}
+
 export function isValidPort(port) {
-  const n = Number(port);
-  return Number.isInteger(n) && n >= 1 && n <= 65535;
+  return parseStrictDecimalPort(port) !== null;
 }
 
 export function isValidHost(host) {
@@ -53,11 +65,17 @@ function safeDecode(value) {
   }
 }
 
+function isQualifiedHost(host) {
+  if (!isValidHost(host)) return false;
+  const trimmed = host.trim().replace(/^\[|\]$/g, '');
+  return trimmed.includes('.') || trimmed.includes(':');
+}
+
 function buildResult({ protocol = 'http', host, port, username = '', password = '', remark = '' }) {
   const cleanHost = String(host || '').trim().replace(/^\[|\]$/g, '');
-  const cleanPort = Number(port);
+  const cleanPort = parseStrictDecimalPort(port);
   const cleanProto = VALID_PROTOCOLS.has(protocol) ? protocol : normalizeProtocol(protocol);
-  if (!isValidHost(cleanHost) || !isValidPort(cleanPort)) return null;
+  if (!isValidHost(cleanHost) || cleanPort === null) return null;
   return {
     protocol: cleanProto,
     host: cleanHost,
@@ -162,7 +180,22 @@ function parseSingleLine(rawLine) {
     }
   }
 
-  // Case 2: user:pass@host:port (no scheme)
+  // Case 2a: Qualified host:port:user:pass (must precede bare @ so passwords containing @ or
+  // malformed ports like host:0b1010:u:ops@other.example:8080 are never reinterpreted via @)
+  const colonParts = line.split(':');
+  if (colonParts.length >= 4 && isQualifiedHost(colonParts[0])) {
+    if (!isValidPort(colonParts[1])) return null;
+    return buildResult({
+      protocol: 'http',
+      host: colonParts[0],
+      port: colonParts[1],
+      username: colonParts[2],
+      password: colonParts.slice(3).join(':'),
+      remark,
+    });
+  }
+
+  // Case 2b: user:pass@host:port (no scheme)
   if (line.includes('@')) {
     const atIdx = line.lastIndexOf('@');
     const creds = line.slice(0, atIdx);
@@ -204,9 +237,14 @@ function parseSingleLine(rawLine) {
         remark,
       });
     }
-    // Check if last two look like host:port (user:pass:host:port)
+    // If parts[0] is already a qualified host (IP/FQDN), treat strictly as host:port:user:pass
+    // and reject invalid ports instead of reinterpreting the tail as user:pass:host:port
+    if (isQualifiedHost(parts[0])) {
+      return null;
+    }
+    // Check if last two look like host:port (user:pass:host:port) with a qualified IP/FQDN host
     const n = parts.length;
-    if (isValidHost(parts[n - 2]) && isValidPort(parts[n - 1])) {
+    if (isQualifiedHost(parts[n - 2]) && isValidPort(parts[n - 1])) {
       return buildResult({
         protocol: 'http',
         host: parts[n - 2],
@@ -313,7 +351,9 @@ export function parseBulkProxies(rawText, existingProxies = []) {
     }
 
     let parsed = null;
+    let structuredCsvRow = false;
     if (csvHeaders) {
+      structuredCsvRow = true;
       const cols = splitCsvLine(raw);
       const row = {};
       csvHeaders.forEach((h, i) => {
@@ -326,10 +366,12 @@ export function parseBulkProxies(rawText, existingProxies = []) {
         else if (['remark', 'name', 'label', 'note'].includes(h)) row.remark = val;
       });
       parsed = buildResult(row);
-    } else if (raw.includes(',') && !raw.includes('://')) {
+    } else if (raw.includes(',') && !/^[a-z0-9+.-]+:\/\//i.test(raw) && !/^curl\s+/i.test(raw)) {
       // Headerless CSV: host,port[,username,password[,protocol[,remark]]]
+      // Treat comma-delimited lines strictly as CSV rows without falling back to parseSingleLine
       const cols = splitCsvLine(raw);
-      if (cols.length >= 2 && isValidHost(cols[0]) && isValidPort(cols[1])) {
+      if (cols.length >= 2) {
+        structuredCsvRow = true;
         parsed = buildResult({
           host: cols[0],
           port: cols[1],
@@ -341,7 +383,7 @@ export function parseBulkProxies(rawText, existingProxies = []) {
       }
     }
 
-    if (!parsed) {
+    if (!parsed && !structuredCsvRow) {
       parsed = parseSingleLine(raw);
     }
 
